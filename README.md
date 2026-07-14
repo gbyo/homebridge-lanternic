@@ -6,7 +6,7 @@
 [![Node.js](https://img.shields.io/node/v/homebridge-lanternic.svg)](https://www.npmjs.com/package/homebridge-lanternic)
 [![Homebridge](https://img.shields.io/badge/homebridge-1.8%20%7C%202.x-blue.svg)](https://homebridge.io/)
 [![License](https://img.shields.io/npm/l/homebridge-lanternic.svg)](LICENSE)
-
+[![verified-by-homebridge](https://img.shields.io/badge/homebridge-verified-blueviolet?color=%23491F59&style=flat)](https://github.com/homebridge/homebridge/wiki/Verified-Plugins)
 Homebridge plugin for BLE RGBIC/RGBWIC light strips controlled by the Magic Lantern app.
 
 ## Features
