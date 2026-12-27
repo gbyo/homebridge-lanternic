@@ -5,7 +5,7 @@ import type { CharacteristicValue, Logging, PlatformAccessory } from 'homebridge
 import type { MagicLanternBleClient } from './ble/magicLanternBleManager.js';
 import type { LanternIcPlatform } from './platform.js';
 import { LanternIcPlatformAccessory } from './platformAccessory.js';
-import type { LanternIcAccessoryContext } from './types.js';
+import type { LanternIcAccessoryContext, LanternIcDeviceConfig } from './types.js';
 
 type SetHandler = (value: CharacteristicValue) => void | Promise<void>;
 type GetHandler = () => CharacteristicValue | Promise<CharacteristicValue>;
@@ -13,6 +13,16 @@ type GetHandler = () => CharacteristicValue | Promise<CharacteristicValue>;
 class FakeCharacteristic {
   private setHandler?: SetHandler;
   private getHandler?: GetHandler;
+  value?: CharacteristicValue;
+
+  setProps(): this {
+    return this;
+  }
+
+  updateValue(value: CharacteristicValue): this {
+    this.value = value;
+    return this;
+  }
 
   onSet(handler: SetHandler): this {
     this.setHandler = handler;
@@ -38,10 +48,28 @@ class FakeCharacteristic {
 class FakeService {
   private readonly characteristics = new Map<string, FakeCharacteristic>();
 
-  setCharacteristic(name: string): this {
-    this.characteristic(name);
+  readonly UUID: string;
+
+  constructor(name: string, readonly subtype?: string) {
+    this.UUID = name;
+  }
+
+  setCharacteristic(name: string, value: CharacteristicValue): this {
+    this.characteristic(name).updateValue(value);
     return this;
   }
+
+  updateCharacteristic(name: string, value: CharacteristicValue): this {
+    return this.setCharacteristic(name, value);
+  }
+
+  addOptionalCharacteristic(): void {}
+
+  testCharacteristic(name: string): boolean {
+    return this.characteristics.has(name);
+  }
+
+  removeCharacteristic(): void {}
 
   getCharacteristic(name: string): FakeCharacteristic {
     return this.characteristic(name);
@@ -67,32 +95,53 @@ class FakeAccessory {
     },
   };
   readonly displayName = 'LED Strip';
-  private readonly services = new Map<string, FakeService>();
+  services: FakeService[] = [];
 
-  getService(name: string): FakeService | undefined {
-    return this.services.get(name);
+  constructor(options: Partial<LanternIcDeviceConfig> = {}) {
+    Object.assign(this.context.device!, options);
   }
 
-  addService(name: string): FakeService {
-    const service = new FakeService();
-    this.services.set(name, service);
+  getService(name: string): FakeService | undefined {
+    return this.services.find(service => service.UUID === name && !service.subtype);
+  }
+
+  getServiceById(type: { UUID: string }, subtype: string): FakeService | undefined {
+    return this.services.find(service => service.UUID === type.UUID && service.subtype === subtype);
+  }
+
+  addService(type: string | { UUID: string }, _name?: string, subtype?: string): FakeService {
+    const service = new FakeService(typeof type === 'string' ? type : type.UUID, subtype);
+    this.services.push(service);
     return service;
+  }
+
+  removeService(service: FakeService): void {
+    this.services = this.services.filter(other => other !== service);
   }
 
   service(name: string): FakeService {
-    const service = this.services.get(name);
+    const service = this.getService(name);
     assert.ok(service, `expected ${name} service to exist`);
     return service;
+  }
+
+  switch(subtype: string): FakeCharacteristic {
+    const service = this.getServiceById({ UUID: 'Switch' }, subtype);
+    assert.ok(service, `expected ${subtype} switch to exist`);
+    return service.characteristic('On');
   }
 }
 
 const serviceNames = {
   AccessoryInformation: 'AccessoryInformation',
   Lightbulb: 'Lightbulb',
+  Switch: { UUID: 'Switch' },
 } as const;
 
 const characteristicNames = {
   Brightness: 'Brightness',
+  ColorTemperature: 'ColorTemperature',
+  ConfiguredName: 'ConfiguredName',
   Hue: 'Hue',
   Manufacturer: 'Manufacturer',
   Model: 'Model',
@@ -116,7 +165,11 @@ const createLog = () => {
   };
 };
 
-const createPlatformAccessory = (writeCommands: MagicLanternBleClient['writeCommands']) => {
+const createPlatformAccessory = (
+  writeCommands: MagicLanternBleClient['writeCommands'],
+  options: Partial<LanternIcDeviceConfig> = {},
+  accessory = new FakeAccessory(options),
+) => {
   const log = createLog();
   let reconnectHandler: (() => Promise<void> | void) | undefined;
   const client = {
@@ -131,6 +184,7 @@ const createPlatformAccessory = (writeCommands: MagicLanternBleClient['writeComm
     Characteristic: characteristicNames,
     Service: serviceNames,
     api: {
+      hap: { ColorUtils: { colorTemperatureToHueAndSaturation: () => ({ hue: 28, saturation: 65 }) } },
       updatePlatformAccessories: () => undefined,
     },
     ble: {
@@ -138,7 +192,6 @@ const createPlatformAccessory = (writeCommands: MagicLanternBleClient['writeComm
     },
     log: log as unknown as Logging,
   } as unknown as LanternIcPlatform;
-  const accessory = new FakeAccessory();
 
   new LanternIcPlatformAccessory(
     platform,
@@ -203,4 +256,130 @@ test('reconnect resync sends off commands when cached HomeKit state is off', asy
     '7e07050300000010ef',
     '7e0404000000ff00ef',
   ]]);
+});
+
+const recordingAccessory = (options: Partial<LanternIcDeviceConfig>) => {
+  const frames: string[] = [];
+  const result = createPlatformAccessory(async commands => {
+    frames.push(...commands.map(command => command.toString('hex')));
+  }, options);
+  const light = result.accessory.service(serviceNames.Lightbulb);
+
+  return {
+    ...result,
+    light,
+    take: () => frames.splice(0),
+  };
+};
+
+test('strips without the new settings expose no switches or color temperature', () => {
+  const { accessory, light } = recordingAccessory({});
+
+  assert.equal(light.testCharacteristic(characteristicNames.ColorTemperature), false);
+  assert.equal(accessory.services.length, 2);
+});
+
+test('white LEDs are driven by color temperature and dimmed natively', async () => {
+  const { light, take } = recordingAccessory({ whiteMode: 'native' });
+  await light.characteristic('On').set(true);
+  take();
+
+  await light.characteristic('ColorTemperature').set(370);
+  assert.deepEqual(take(), ['7e0605026400ff08ef', '7e04016401ffff00ef']);
+  assert.equal(await light.characteristic('Hue').get(), 28);
+
+  await light.characteristic('ColorTemperature').set(153);
+  assert.deepEqual(take(), ['7e0605020064ff08ef', '7e04016401ffff00ef']);
+
+  await light.characteristic('Brightness').set(30);
+  assert.deepEqual(take(), ['7e04011e01ffff00ef']);
+
+  await light.characteristic('On').set(false);
+  assert.deepEqual(take(), ['7e0605020000ff08ef', '7e07050300000010ef', '7e0404000000ff00ef']);
+});
+
+test('color after dimmed white restores native brightness once', async () => {
+  const { light, take } = recordingAccessory({ whiteMode: 'native' });
+  await light.characteristic('On').set(true);
+  await light.characteristic('ColorTemperature').set(153);
+  await light.characteristic('Brightness').set(50);
+  await light.characteristic('Saturation').set(100);
+  take();
+
+  await light.characteristic('Hue').set(0);
+  assert.deepEqual(take(), ['7e07050380000010ef']);
+});
+
+test('RGB-mixed white never uses the white LED frame', async () => {
+  const { light, take } = recordingAccessory({ whiteMode: 'rgb' });
+  await light.characteristic('On').set(true);
+  await light.characteristic('ColorTemperature').set(300);
+
+  assert.ok(take().every(frame => !frame.startsWith('7e060502')));
+});
+
+test('effect switches turn the light on, exclude each other, and return to the color', async () => {
+  const { accessory, light, take } = recordingAccessory({
+    effects: [{ effect: 208, speed: 80 }],
+    scenes: [{ scene: 5, name: 'Boom' }],
+  });
+
+  await accessory.switch('effect:208').set(true);
+  assert.deepEqual(take(), ['7e0404f00001ff00ef', '7e0503d006ffff00ef', '7e040250ffffff00ef', '7e04016401ffff00ef']);
+  assert.equal(await light.characteristic('On').get(), true);
+
+  await accessory.switch('scene:5').set(true);
+  assert.deepEqual(take(), ['7e05310507ffff01ef', '7e04016401ffff00ef']);
+  assert.equal(await accessory.switch('effect:208').get(), false);
+
+  await light.characteristic('Brightness').set(20);
+  assert.deepEqual(take(), ['7e04011401ffff00ef']);
+
+  await accessory.switch('effect:208').set(false);
+  assert.deepEqual(take(), []);
+
+  await accessory.switch('scene:5').set(false);
+  assert.deepEqual(take(), ['7e04016401ffff00ef', '7e07050333333310ef']);
+});
+
+test('a switch wins over the color sent with it in one Home scene', async () => {
+  for (const order of [['color', 'switch'], ['switch', 'color']]) {
+    const { accessory, light, take } = recordingAccessory({ scenes: [{ scene: 1 }] });
+    await light.characteristic('On').set(true);
+    take();
+
+    await Promise.all(order.map(item => item === 'color'
+      ? light.characteristic('Hue').set(200)
+      : accessory.switch('scene:1').set(true)));
+    assert.deepEqual(take(), ['7e05310107ffff01ef', '7e04016401ffff00ef'], order.join(' then '));
+    assert.equal(await accessory.switch('scene:1').get(), true);
+  }
+});
+
+test('turning the light off clears switches and cancels a waiting write', async () => {
+  const { accessory, light, take } = recordingAccessory({ scenes: [{ scene: 1 }] });
+  const pending = accessory.switch('scene:1').set(true);
+  await light.characteristic('On').set(false);
+  await pending;
+
+  assert.deepEqual(take(), ['7e07050300000010ef', '7e0404000000ff00ef']);
+  assert.equal(await accessory.switch('scene:1').get(), false);
+});
+
+test('reconnect resync restores a running effect', async () => {
+  const { accessory, reconnect, take } = recordingAccessory({ effects: [{ effect: 208 }], effectNumbering: 'shifted' });
+  await accessory.switch('effect:208').set(true);
+  take();
+
+  await reconnect();
+  assert.equal(take()[1], '7e0503cf06ffff00ef');
+});
+
+test('switches removed from the config are removed from the accessory', () => {
+  const { accessory } = recordingAccessory({ scenes: [{ scene: 1 }, { scene: 2 }, { scene: 2 }, { scene: 99 }] });
+  assert.equal(accessory.services.filter(service => service.UUID === 'Switch').length, 2);
+
+  accessory.context.device!.scenes = [{ scene: 2 }];
+  createPlatformAccessory(async () => undefined, {}, accessory);
+  assert.deepEqual(accessory.services.filter(service => service.UUID === 'Switch').map(service => service.subtype), ['scene:2']);
 });
