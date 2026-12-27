@@ -46,6 +46,1537 @@
               "description": "Use the address printed in LanternIC discovery logs. Colons are optional.",
               "placeholder": "BE:16:70:00:08:2A"
             },
+            "whiteMode": {
+              "title": "White Temperature",
+              "type": "string",
+              "default": "off",
+              "description": "Adds warm-to-cool white to Apple Home. Choose White LEDs only if the strip has separate white LEDs; otherwise white is mixed from red, green, and blue.",
+              "oneOf": [
+                {
+                  "title": "Off",
+                  "enum": [
+                    "off"
+                  ]
+                },
+                {
+                  "title": "White LEDs",
+                  "enum": [
+                    "native"
+                  ]
+                },
+                {
+                  "title": "Mixed From RGB",
+                  "enum": [
+                    "rgb"
+                  ]
+                }
+              ]
+            },
+            "effects": {
+              "title": "Effect Switches",
+              "type": "array",
+              "buttonText": "Add Effect",
+              "description": "Each effect becomes a switch in Apple Home. Only one can be on at a time.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "effect"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "effect": {
+                    "title": "Effect",
+                    "type": "integer",
+                    "oneOf": [
+                      {
+                        "title": "Auto Play",
+                        "enum": [
+                          0
+                        ]
+                      },
+                      {
+                        "title": "Magic Forward",
+                        "enum": [
+                          1
+                        ]
+                      },
+                      {
+                        "title": "Magic Back",
+                        "enum": [
+                          2
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Transition",
+                        "enum": [
+                          3
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Transition Reverse",
+                        "enum": [
+                          4
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Transition",
+                        "enum": [
+                          5
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Transition Reverse",
+                        "enum": [
+                          6
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Transition",
+                        "enum": [
+                          7
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Transition Reverse",
+                        "enum": [
+                          8
+                        ]
+                      },
+                      {
+                        "title": "Rainbow to Red Transition",
+                        "enum": [
+                          9
+                        ]
+                      },
+                      {
+                        "title": "Rainbow to Red Transition Reverse",
+                        "enum": [
+                          10
+                        ]
+                      },
+                      {
+                        "title": "Rainbow to Green Transition",
+                        "enum": [
+                          11
+                        ]
+                      },
+                      {
+                        "title": "Rainbow to Green Transition Reverse",
+                        "enum": [
+                          12
+                        ]
+                      },
+                      {
+                        "title": "Rainbow to Blue Transition",
+                        "enum": [
+                          13
+                        ]
+                      },
+                      {
+                        "title": "Rainbow to Blue Transition Reverse",
+                        "enum": [
+                          14
+                        ]
+                      },
+                      {
+                        "title": "Rainbow to Cyan Transition",
+                        "enum": [
+                          15
+                        ]
+                      },
+                      {
+                        "title": "Rainbow to Cyan Transition Reverse",
+                        "enum": [
+                          16
+                        ]
+                      },
+                      {
+                        "title": "Rainbow to Yellow Transition",
+                        "enum": [
+                          17
+                        ]
+                      },
+                      {
+                        "title": "Rainbow to Yellow Transition Reverse",
+                        "enum": [
+                          18
+                        ]
+                      },
+                      {
+                        "title": "Rainbow to Purple Transition",
+                        "enum": [
+                          19
+                        ]
+                      },
+                      {
+                        "title": "Rainbow to Purple Transition Reverse",
+                        "enum": [
+                          20
+                        ]
+                      },
+                      {
+                        "title": "Rainbow to White Transition",
+                        "enum": [
+                          21
+                        ]
+                      },
+                      {
+                        "title": "Rainbow to White Transition Reverse",
+                        "enum": [
+                          22
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Tail",
+                        "enum": [
+                          23
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Tail Reverse",
+                        "enum": [
+                          24
+                        ]
+                      },
+                      {
+                        "title": "Red Tail",
+                        "enum": [
+                          25
+                        ]
+                      },
+                      {
+                        "title": "Red Tail Reverse",
+                        "enum": [
+                          26
+                        ]
+                      },
+                      {
+                        "title": "Green Tail",
+                        "enum": [
+                          27
+                        ]
+                      },
+                      {
+                        "title": "Green Tail Reverse",
+                        "enum": [
+                          28
+                        ]
+                      },
+                      {
+                        "title": "Blue Tail",
+                        "enum": [
+                          29
+                        ]
+                      },
+                      {
+                        "title": "Blue Tail Reverse",
+                        "enum": [
+                          30
+                        ]
+                      },
+                      {
+                        "title": "Yellow Tail",
+                        "enum": [
+                          31
+                        ]
+                      },
+                      {
+                        "title": "Yellow Tail Reverse",
+                        "enum": [
+                          32
+                        ]
+                      },
+                      {
+                        "title": "Cyan Tail",
+                        "enum": [
+                          33
+                        ]
+                      },
+                      {
+                        "title": "Cyan Tail Reverse",
+                        "enum": [
+                          34
+                        ]
+                      },
+                      {
+                        "title": "Purple Tail",
+                        "enum": [
+                          35
+                        ]
+                      },
+                      {
+                        "title": "Purple Tail Reverse",
+                        "enum": [
+                          36
+                        ]
+                      },
+                      {
+                        "title": "White Tail",
+                        "enum": [
+                          37
+                        ]
+                      },
+                      {
+                        "title": "White Tail Reverse",
+                        "enum": [
+                          38
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Water",
+                        "enum": [
+                          39
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Water Reverse",
+                        "enum": [
+                          40
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Water",
+                        "enum": [
+                          41
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Water Reverse",
+                        "enum": [
+                          42
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Water",
+                        "enum": [
+                          43
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Water Reverse",
+                        "enum": [
+                          44
+                        ]
+                      },
+                      {
+                        "title": "Red Green Water",
+                        "enum": [
+                          45
+                        ]
+                      },
+                      {
+                        "title": "Red Green Water Reverse",
+                        "enum": [
+                          46
+                        ]
+                      },
+                      {
+                        "title": "Green Blue Water",
+                        "enum": [
+                          47
+                        ]
+                      },
+                      {
+                        "title": "Green Blue Water Reverse",
+                        "enum": [
+                          48
+                        ]
+                      },
+                      {
+                        "title": "Yellow Blue Water",
+                        "enum": [
+                          49
+                        ]
+                      },
+                      {
+                        "title": "Yellow Blue Water Reverse",
+                        "enum": [
+                          50
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Water",
+                        "enum": [
+                          51
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Water Reverse",
+                        "enum": [
+                          52
+                        ]
+                      },
+                      {
+                        "title": "Cyan Purple Water",
+                        "enum": [
+                          53
+                        ]
+                      },
+                      {
+                        "title": "Cyan Purple Water Reverse",
+                        "enum": [
+                          54
+                        ]
+                      },
+                      {
+                        "title": "White Water",
+                        "enum": [
+                          55
+                        ]
+                      },
+                      {
+                        "title": "White Water Reverse",
+                        "enum": [
+                          56
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Curtain Close",
+                        "enum": [
+                          57
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Curtain Open",
+                        "enum": [
+                          58
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Curtain Close",
+                        "enum": [
+                          59
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Curtain Open",
+                        "enum": [
+                          60
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Curtain Close",
+                        "enum": [
+                          61
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Curtain Open",
+                        "enum": [
+                          62
+                        ]
+                      },
+                      {
+                        "title": "Red Curtain Close",
+                        "enum": [
+                          63
+                        ]
+                      },
+                      {
+                        "title": "Red Curtain Open",
+                        "enum": [
+                          64
+                        ]
+                      },
+                      {
+                        "title": "Green Curtain Close",
+                        "enum": [
+                          65
+                        ]
+                      },
+                      {
+                        "title": "Green Curtain Open",
+                        "enum": [
+                          66
+                        ]
+                      },
+                      {
+                        "title": "Blue Curtain Close",
+                        "enum": [
+                          67
+                        ]
+                      },
+                      {
+                        "title": "Blue Curtain Open",
+                        "enum": [
+                          68
+                        ]
+                      },
+                      {
+                        "title": "Yellow Curtain Close",
+                        "enum": [
+                          69
+                        ]
+                      },
+                      {
+                        "title": "Yellow Curtain Open",
+                        "enum": [
+                          70
+                        ]
+                      },
+                      {
+                        "title": "Cyan Curtain Close",
+                        "enum": [
+                          71
+                        ]
+                      },
+                      {
+                        "title": "Cyan Curtain Open",
+                        "enum": [
+                          72
+                        ]
+                      },
+                      {
+                        "title": "Purple Curtain Close",
+                        "enum": [
+                          73
+                        ]
+                      },
+                      {
+                        "title": "Purple Curtain Open",
+                        "enum": [
+                          74
+                        ]
+                      },
+                      {
+                        "title": "White Curtain Close",
+                        "enum": [
+                          75
+                        ]
+                      },
+                      {
+                        "title": "White Curtain Open",
+                        "enum": [
+                          76
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Race",
+                        "enum": [
+                          77
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Race Reverse",
+                        "enum": [
+                          78
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Race",
+                        "enum": [
+                          79
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Race Reverse",
+                        "enum": [
+                          80
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Race",
+                        "enum": [
+                          81
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Race Reverse",
+                        "enum": [
+                          82
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Wave",
+                        "enum": [
+                          83
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Wave Reverse",
+                        "enum": [
+                          84
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Wave",
+                        "enum": [
+                          85
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Wave Reverse",
+                        "enum": [
+                          86
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Wave",
+                        "enum": [
+                          87
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Wave Reverse",
+                        "enum": [
+                          88
+                        ]
+                      },
+                      {
+                        "title": "Red Running",
+                        "enum": [
+                          89
+                        ]
+                      },
+                      {
+                        "title": "Red Running Reverse",
+                        "enum": [
+                          90
+                        ]
+                      },
+                      {
+                        "title": "Green Running",
+                        "enum": [
+                          91
+                        ]
+                      },
+                      {
+                        "title": "Green Running Reverse",
+                        "enum": [
+                          92
+                        ]
+                      },
+                      {
+                        "title": "Blue Running",
+                        "enum": [
+                          93
+                        ]
+                      },
+                      {
+                        "title": "Blue Running Reverse",
+                        "enum": [
+                          94
+                        ]
+                      },
+                      {
+                        "title": "Yellow Running",
+                        "enum": [
+                          95
+                        ]
+                      },
+                      {
+                        "title": "Yellow Running Reverse",
+                        "enum": [
+                          96
+                        ]
+                      },
+                      {
+                        "title": "Cyan Running",
+                        "enum": [
+                          97
+                        ]
+                      },
+                      {
+                        "title": "Cyan Running Reverse",
+                        "enum": [
+                          98
+                        ]
+                      },
+                      {
+                        "title": "Purple Running",
+                        "enum": [
+                          99
+                        ]
+                      },
+                      {
+                        "title": "Purple Running Reverse",
+                        "enum": [
+                          100
+                        ]
+                      },
+                      {
+                        "title": "White Running",
+                        "enum": [
+                          101
+                        ]
+                      },
+                      {
+                        "title": "White Running Reverse",
+                        "enum": [
+                          102
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Running",
+                        "enum": [
+                          103
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Running Reverse",
+                        "enum": [
+                          104
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Running",
+                        "enum": [
+                          105
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Running Reverse",
+                        "enum": [
+                          106
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Running",
+                        "enum": [
+                          107
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Running Reverse",
+                        "enum": [
+                          108
+                        ]
+                      },
+                      {
+                        "title": "Blue Purple Cyan Yellow Running",
+                        "enum": [
+                          109
+                        ]
+                      },
+                      {
+                        "title": "Blue Purple Cyan Yellow Running Reverse",
+                        "enum": [
+                          110
+                        ]
+                      },
+                      {
+                        "title": "Blue Green Cyan Yellow Running",
+                        "enum": [
+                          111
+                        ]
+                      },
+                      {
+                        "title": "Blue Green Cyan Yellow Running Reverse",
+                        "enum": [
+                          112
+                        ]
+                      },
+                      {
+                        "title": "Red on White Dots",
+                        "enum": [
+                          113
+                        ]
+                      },
+                      {
+                        "title": "Red on White Dots Reverse",
+                        "enum": [
+                          114
+                        ]
+                      },
+                      {
+                        "title": "Green on Red Dots",
+                        "enum": [
+                          115
+                        ]
+                      },
+                      {
+                        "title": "Green on Red Dots Reverse",
+                        "enum": [
+                          116
+                        ]
+                      },
+                      {
+                        "title": "Blue on Green Dots",
+                        "enum": [
+                          117
+                        ]
+                      },
+                      {
+                        "title": "Blue on Green Dots Reverse",
+                        "enum": [
+                          118
+                        ]
+                      },
+                      {
+                        "title": "Yellow on Blue Dots",
+                        "enum": [
+                          119
+                        ]
+                      },
+                      {
+                        "title": "Yellow on Blue Dots Reverse",
+                        "enum": [
+                          120
+                        ]
+                      },
+                      {
+                        "title": "Cyan on Yellow Dots",
+                        "enum": [
+                          121
+                        ]
+                      },
+                      {
+                        "title": "Cyan on Yellow Dots Reverse",
+                        "enum": [
+                          122
+                        ]
+                      },
+                      {
+                        "title": "Purple on Cyan Dots",
+                        "enum": [
+                          123
+                        ]
+                      },
+                      {
+                        "title": "Purple on Cyan Dots Reverse",
+                        "enum": [
+                          124
+                        ]
+                      },
+                      {
+                        "title": "White on Purple Dots",
+                        "enum": [
+                          125
+                        ]
+                      },
+                      {
+                        "title": "White on Purple Dots Reverse",
+                        "enum": [
+                          126
+                        ]
+                      },
+                      {
+                        "title": "White on Red Dots",
+                        "enum": [
+                          127
+                        ]
+                      },
+                      {
+                        "title": "White on Red Dots Reverse",
+                        "enum": [
+                          128
+                        ]
+                      },
+                      {
+                        "title": "Rainbow on Red Dots",
+                        "enum": [
+                          129
+                        ]
+                      },
+                      {
+                        "title": "Rainbow on Red Dots Reverse",
+                        "enum": [
+                          130
+                        ]
+                      },
+                      {
+                        "title": "Rainbow on Green Dots",
+                        "enum": [
+                          131
+                        ]
+                      },
+                      {
+                        "title": "Rainbow on Green Dots Reverse",
+                        "enum": [
+                          132
+                        ]
+                      },
+                      {
+                        "title": "Rainbow on Blue Dots",
+                        "enum": [
+                          133
+                        ]
+                      },
+                      {
+                        "title": "Rainbow on Blue Dots Reverse",
+                        "enum": [
+                          134
+                        ]
+                      },
+                      {
+                        "title": "Rainbow on Yellow Dots",
+                        "enum": [
+                          135
+                        ]
+                      },
+                      {
+                        "title": "Rainbow on Yellow Dots Reverse",
+                        "enum": [
+                          136
+                        ]
+                      },
+                      {
+                        "title": "Rainbow on Cyan Dots",
+                        "enum": [
+                          137
+                        ]
+                      },
+                      {
+                        "title": "Rainbow on Cyan Dots Reverse",
+                        "enum": [
+                          138
+                        ]
+                      },
+                      {
+                        "title": "Rainbow on Purple Dots",
+                        "enum": [
+                          139
+                        ]
+                      },
+                      {
+                        "title": "Rainbow on Purple Dots Reverse",
+                        "enum": [
+                          140
+                        ]
+                      },
+                      {
+                        "title": "Rainbow on White Dots",
+                        "enum": [
+                          141
+                        ]
+                      },
+                      {
+                        "title": "Rainbow on White Dots Reverse",
+                        "enum": [
+                          142
+                        ]
+                      },
+                      {
+                        "title": "White Red White Flow",
+                        "enum": [
+                          143
+                        ]
+                      },
+                      {
+                        "title": "White Red White Flow Reverse",
+                        "enum": [
+                          144
+                        ]
+                      },
+                      {
+                        "title": "White Green White Flow",
+                        "enum": [
+                          145
+                        ]
+                      },
+                      {
+                        "title": "White Green White Flow Reverse",
+                        "enum": [
+                          146
+                        ]
+                      },
+                      {
+                        "title": "White Blue White Flow",
+                        "enum": [
+                          147
+                        ]
+                      },
+                      {
+                        "title": "White Blue White Flow Reverse",
+                        "enum": [
+                          148
+                        ]
+                      },
+                      {
+                        "title": "White Yellow White Flow",
+                        "enum": [
+                          149
+                        ]
+                      },
+                      {
+                        "title": "White Yellow White Flow Reverse",
+                        "enum": [
+                          150
+                        ]
+                      },
+                      {
+                        "title": "White Cyan White Flow",
+                        "enum": [
+                          151
+                        ]
+                      },
+                      {
+                        "title": "White Cyan White Flow Reverse",
+                        "enum": [
+                          152
+                        ]
+                      },
+                      {
+                        "title": "White Purple White Flow",
+                        "enum": [
+                          153
+                        ]
+                      },
+                      {
+                        "title": "White Purple White Flow Reverse",
+                        "enum": [
+                          154
+                        ]
+                      },
+                      {
+                        "title": "Red White Red Flow",
+                        "enum": [
+                          155
+                        ]
+                      },
+                      {
+                        "title": "Red White Red Flow Reverse",
+                        "enum": [
+                          156
+                        ]
+                      },
+                      {
+                        "title": "Green White Green Flow",
+                        "enum": [
+                          157
+                        ]
+                      },
+                      {
+                        "title": "Green White Green Flow Reverse",
+                        "enum": [
+                          158
+                        ]
+                      },
+                      {
+                        "title": "Blue White Blue Flow",
+                        "enum": [
+                          159
+                        ]
+                      },
+                      {
+                        "title": "Blue White Blue Flow Reverse",
+                        "enum": [
+                          160
+                        ]
+                      },
+                      {
+                        "title": "Yellow White Yellow Flow",
+                        "enum": [
+                          161
+                        ]
+                      },
+                      {
+                        "title": "Yellow White Yellow Flow Reverse",
+                        "enum": [
+                          162
+                        ]
+                      },
+                      {
+                        "title": "Cyan White Cyan Flow",
+                        "enum": [
+                          163
+                        ]
+                      },
+                      {
+                        "title": "Cyan White Cyan Flow Reverse",
+                        "enum": [
+                          164
+                        ]
+                      },
+                      {
+                        "title": "Purple White Purple Flow",
+                        "enum": [
+                          165
+                        ]
+                      },
+                      {
+                        "title": "Purple White Purple Flow Reverse",
+                        "enum": [
+                          166
+                        ]
+                      },
+                      {
+                        "title": "Green on Blue Dots",
+                        "enum": [
+                          167
+                        ]
+                      },
+                      {
+                        "title": "Green on Blue Dots Reverse",
+                        "enum": [
+                          168
+                        ]
+                      },
+                      {
+                        "title": "Green on Red 2 Dots",
+                        "enum": [
+                          169
+                        ]
+                      },
+                      {
+                        "title": "Green on Red 2 Dots Reverse",
+                        "enum": [
+                          170
+                        ]
+                      },
+                      {
+                        "title": "Red on Blue Dots",
+                        "enum": [
+                          171
+                        ]
+                      },
+                      {
+                        "title": "Red on Blue Dots Reverse",
+                        "enum": [
+                          172
+                        ]
+                      },
+                      {
+                        "title": "Cyan on Yellow 2 Dots",
+                        "enum": [
+                          173
+                        ]
+                      },
+                      {
+                        "title": "Cyan on Yellow 2 Dots Reverse",
+                        "enum": [
+                          174
+                        ]
+                      },
+                      {
+                        "title": "Yellow on Purple Dots",
+                        "enum": [
+                          175
+                        ]
+                      },
+                      {
+                        "title": "Yellow on Purple Dots Reverse",
+                        "enum": [
+                          176
+                        ]
+                      },
+                      {
+                        "title": "White on Yellow Dots",
+                        "enum": [
+                          177
+                        ]
+                      },
+                      {
+                        "title": "White on Yellow Dots Reverse",
+                        "enum": [
+                          178
+                        ]
+                      },
+                      {
+                        "title": "Yellow on White Dots",
+                        "enum": [
+                          179
+                        ]
+                      },
+                      {
+                        "title": "Yellow on White Dots Reverse",
+                        "enum": [
+                          180
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Flush",
+                        "enum": [
+                          181
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Flush Reverse",
+                        "enum": [
+                          182
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Flush",
+                        "enum": [
+                          183
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Flush Reverse",
+                        "enum": [
+                          184
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Flush",
+                        "enum": [
+                          185
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Flush Reverse",
+                        "enum": [
+                          186
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Flush Close",
+                        "enum": [
+                          187
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Flush Open",
+                        "enum": [
+                          188
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Flush Close",
+                        "enum": [
+                          189
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Flush Open",
+                        "enum": [
+                          190
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Flush Close",
+                        "enum": [
+                          191
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Flush Open",
+                        "enum": [
+                          192
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Jump",
+                        "enum": [
+                          193
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Jump",
+                        "enum": [
+                          194
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Jump",
+                        "enum": [
+                          195
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Strobe",
+                        "enum": [
+                          196
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Strobe",
+                        "enum": [
+                          197
+                        ]
+                      },
+                      {
+                        "title": "Yellow Cyan Purple Strobe",
+                        "enum": [
+                          198
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Fade",
+                        "enum": [
+                          199
+                        ]
+                      },
+                      {
+                        "title": "Red Yellow Fade",
+                        "enum": [
+                          200
+                        ]
+                      },
+                      {
+                        "title": "Red Purple Fade",
+                        "enum": [
+                          201
+                        ]
+                      },
+                      {
+                        "title": "Green Cyan Fade",
+                        "enum": [
+                          202
+                        ]
+                      },
+                      {
+                        "title": "Green Yellow Fade",
+                        "enum": [
+                          203
+                        ]
+                      },
+                      {
+                        "title": "Blue Purple Fade",
+                        "enum": [
+                          204
+                        ]
+                      },
+                      {
+                        "title": "Red Marquee",
+                        "enum": [
+                          205
+                        ]
+                      },
+                      {
+                        "title": "Green Marquee",
+                        "enum": [
+                          206
+                        ]
+                      },
+                      {
+                        "title": "Blue Marquee",
+                        "enum": [
+                          207
+                        ]
+                      },
+                      {
+                        "title": "Yellow Marquee",
+                        "enum": [
+                          208
+                        ]
+                      },
+                      {
+                        "title": "Cyan Marquee",
+                        "enum": [
+                          209
+                        ]
+                      },
+                      {
+                        "title": "Purple Marquee",
+                        "enum": [
+                          210
+                        ]
+                      },
+                      {
+                        "title": "White Marquee",
+                        "enum": [
+                          211
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Energy",
+                        "enum": [
+                          212
+                        ]
+                      }
+                    ]
+                  },
+                  "name": {
+                    "title": "Name In Apple Home",
+                    "type": "string",
+                    "description": "Optional. Leave empty to use the name above."
+                  },
+                  "speed": {
+                    "title": "Speed",
+                    "type": "integer",
+                    "default": 50,
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                }
+              }
+            },
+            "scenes": {
+              "title": "Scene Switches",
+              "type": "array",
+              "buttonText": "Add Scene",
+              "description": "Each built-in scene becomes a switch in Apple Home.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "scene"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "scene": {
+                    "title": "Scene",
+                    "type": "integer",
+                    "oneOf": [
+                      {
+                        "title": "Sunrise",
+                        "enum": [
+                          1
+                        ]
+                      },
+                      {
+                        "title": "Sunset",
+                        "enum": [
+                          2
+                        ]
+                      },
+                      {
+                        "title": "Birthday",
+                        "enum": [
+                          3
+                        ]
+                      },
+                      {
+                        "title": "Candlelight",
+                        "enum": [
+                          4
+                        ]
+                      },
+                      {
+                        "title": "Fireworks",
+                        "enum": [
+                          5
+                        ]
+                      },
+                      {
+                        "title": "Party",
+                        "enum": [
+                          6
+                        ]
+                      },
+                      {
+                        "title": "Date Night",
+                        "enum": [
+                          7
+                        ]
+                      },
+                      {
+                        "title": "Starry Sky",
+                        "enum": [
+                          8
+                        ]
+                      },
+                      {
+                        "title": "Romantic",
+                        "enum": [
+                          9
+                        ]
+                      },
+                      {
+                        "title": "Disco",
+                        "enum": [
+                          10
+                        ]
+                      },
+                      {
+                        "title": "Rainbow",
+                        "enum": [
+                          11
+                        ]
+                      },
+                      {
+                        "title": "Movie",
+                        "enum": [
+                          12
+                        ]
+                      },
+                      {
+                        "title": "Christmas",
+                        "enum": [
+                          13
+                        ]
+                      },
+                      {
+                        "title": "Flowing",
+                        "enum": [
+                          14
+                        ]
+                      },
+                      {
+                        "title": "Sleeping",
+                        "enum": [
+                          15
+                        ]
+                      },
+                      {
+                        "title": "Ocean",
+                        "enum": [
+                          16
+                        ]
+                      },
+                      {
+                        "title": "Forest",
+                        "enum": [
+                          17
+                        ]
+                      },
+                      {
+                        "title": "Reading",
+                        "enum": [
+                          18
+                        ]
+                      },
+                      {
+                        "title": "Working",
+                        "enum": [
+                          19
+                        ]
+                      },
+                      {
+                        "title": "Dazzle",
+                        "enum": [
+                          20
+                        ]
+                      },
+                      {
+                        "title": "Gentle",
+                        "enum": [
+                          21
+                        ]
+                      },
+                      {
+                        "title": "Wedding",
+                        "enum": [
+                          22
+                        ]
+                      },
+                      {
+                        "title": "Snow",
+                        "enum": [
+                          23
+                        ]
+                      },
+                      {
+                        "title": "Fire",
+                        "enum": [
+                          24
+                        ]
+                      },
+                      {
+                        "title": "Lightning",
+                        "enum": [
+                          25
+                        ]
+                      },
+                      {
+                        "title": "Valentine's Day",
+                        "enum": [
+                          26
+                        ]
+                      },
+                      {
+                        "title": "Halloween",
+                        "enum": [
+                          27
+                        ]
+                      },
+                      {
+                        "title": "Warning",
+                        "enum": [
+                          28
+                        ]
+                      }
+                    ]
+                  },
+                  "name": {
+                    "title": "Name In Apple Home",
+                    "type": "string",
+                    "description": "Optional. Leave empty to use the name above."
+                  }
+                }
+              }
+            },
             "showAdvanced": {
               "title": "Show Advanced Strip Settings",
               "type": "boolean",
@@ -169,6 +1700,29 @@
                   "title": "Native + RGB Scaling",
                   "enum": [
                     "both"
+                  ]
+                }
+              ]
+            },
+            "effectNumbering": {
+              "title": "Effect Numbering",
+              "type": "string",
+              "default": "standard",
+              "description": "If Yellow Marquee plays cyan, choose Shifted By One.",
+              "condition": {
+                "functionBody": "return model.devices && model.devices.showAdvanced === true;"
+              },
+              "oneOf": [
+                {
+                  "title": "Standard",
+                  "enum": [
+                    "standard"
+                  ]
+                },
+                {
+                  "title": "Shifted By One",
+                  "enum": [
+                    "shifted"
                   ]
                 }
               ]

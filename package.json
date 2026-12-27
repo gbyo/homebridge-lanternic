@@ -53,6 +53,7 @@
     "scan": "tsx tools/scan.ts",
     "send": "tsx tools/send.ts",
     "send-sequence": "tsx tools/send-sequence.ts",
+    "schema": "tsx scripts/update-schema.ts",
     "smoke:package": "tsx scripts/smoke-package.ts",
     "test": "rimraf ./.test-dist && tsc -p tsconfig.test.json && tsx scripts/run-tests.ts",
     "watch": "tsc --watch",

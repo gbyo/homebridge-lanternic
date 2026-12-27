@@ -68,3 +68,12 @@ export const buildEffectSpeedCommand = (speed: number): Buffer => {
 export const buildBasicEffectCommand = (effectCode: number): Buffer => {
   return frame(0x7e, 0x05, 0x03, effectCode, 0x06, 0xff, 0xff, 0x00, 0xef);
 };
+
+export const buildSceneCommand = (sceneId: number): Buffer => {
+  return frame(0x7e, 0x05, 0x31, sceneId, 0x07, 0xff, 0xff, 0x01, 0xef);
+};
+
+/** Drives the separate white LEDs. RGB-only strips accept the frame but show nothing. */
+export const buildWhiteCommand = (warm: number, cold: number): Buffer => {
+  return frame(0x7e, 0x06, 0x05, 0x02, clampPercent(warm), clampPercent(cold), 0xff, 0x08, 0xef);
+};
