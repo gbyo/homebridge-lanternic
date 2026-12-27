@@ -19,6 +19,7 @@ export interface NoblePeripheral {
   rssi?: number;
   state?: string;
   connectAsync(): Promise<void>;
+  cancelConnect?(): void;
   disconnectAsync(): Promise<void>;
   discoverSomeServicesAndCharacteristicsAsync(
     serviceUuids: string[],

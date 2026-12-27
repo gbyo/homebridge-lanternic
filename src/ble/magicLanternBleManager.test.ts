@@ -167,3 +167,82 @@ test('background recovery lets reconnect handlers resend desired commands', asyn
   assert.equal(findCalls, 2);
   assert.equal(writes[0]?.toString('hex'), '02');
 });
+
+const hang = (): Promise<never> => new Promise(() => undefined);
+
+// Later scans never finish, so background recovery cannot loop on a strip that always fails.
+const findOnce = (peripheral: NoblePeripheral): (() => Promise<NoblePeripheral>) => {
+  let calls = 0;
+
+  return () => {
+    calls += 1;
+    return calls === 1 ? Promise.resolve(peripheral) : hang();
+  };
+};
+
+test('hung service discovery times out and releases the strip', async () => {
+  const peripheral = createPeripheral([]);
+  let listeners = 0;
+  const { on, removeListener } = peripheral;
+  peripheral.on = (event, listener) => {
+    listeners += 1;
+    on(event, listener);
+  };
+  peripheral.removeListener = (event, listener) => {
+    listeners -= 1;
+    removeListener(event, listener);
+  };
+  peripheral.discoverSomeServicesAndCharacteristicsAsync = hang;
+  const client = createClient(createOptions(), findOnce(peripheral), createLog());
+
+  await assert.rejects(
+    client.writeCommands([Buffer.from([0x01])]),
+    /Timed out discovering services on LED Strip/,
+  );
+  await client.disconnect();
+
+  assert.equal(peripheral.state, 'disconnected');
+  assert.equal(listeners, 0);
+});
+
+test('a connection attempt that times out is cancelled', async () => {
+  const peripheral = createPeripheral([]);
+  let cancels = 0;
+  peripheral.connectAsync = function connectAsync(this: NoblePeripheral) {
+    this.state = 'connecting';
+    return hang();
+  };
+  peripheral.cancelConnect = function cancelConnect(this: NoblePeripheral) {
+    cancels += 1;
+    this.state = 'disconnected';
+  };
+  const client = createClient(createOptions(), findOnce(peripheral), createLog());
+
+  await assert.rejects(
+    client.writeCommands([Buffer.from([0x01])]),
+    /Timed out connecting to LED Strip/,
+  );
+  await client.disconnect();
+
+  assert.equal(cancels, 1);
+});
+
+test('a failed service discovery disconnects and keeps the original error', async () => {
+  const peripheral = createPeripheral([]);
+  peripheral.discoverSomeServicesAndCharacteristicsAsync = async () => {
+    throw new Error('GATT discovery failed');
+  };
+  peripheral.disconnectAsync = async function disconnectAsync(this: NoblePeripheral) {
+    this.state = 'disconnected';
+    throw new Error('disconnect also failed');
+  };
+  const client = createClient(createOptions(), findOnce(peripheral), createLog());
+
+  await assert.rejects(
+    client.writeCommands([Buffer.from([0x01])]),
+    /GATT discovery failed/,
+  );
+  await client.disconnect();
+
+  assert.equal(peripheral.state, 'disconnected');
+});
