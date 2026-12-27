@@ -37,3 +37,15 @@ test('config schema lists every effect and scene (npm run schema)', () => {
   assert.deepEqual(listed(strip.effects.items.properties.effect.oneOf), EFFECTS);
   assert.deepEqual(listed(strip.scenes.items.properties.scene.oneOf), SCENES);
 });
+
+test('per-strip settings are shown from that strip\'s own values', () => {
+  const strip = JSON.parse(readFileSync('config.schema.json', 'utf8')).schema.properties.devices.items.properties;
+  const visible = (key: string, index: number) => {
+    const show = new Function('model', 'arrayIndices', strip[key].condition.functionBody);
+    return Boolean(show({ devices: [{ showAdvanced: true, whiteMode: 'native' }, { whiteMode: 'off' }] }, [index]));
+  };
+
+  for (const key of Object.keys(strip).filter(name => strip[name].condition)) {
+    assert.deepEqual([visible(key, 0), visible(key, 1)], [true, false], key);
+  }
+});
