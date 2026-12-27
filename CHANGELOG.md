@@ -2,7 +2,7 @@
 
 Dates are when each version was published to npm.
 
-## 0.3.0 - 2026-12-27
+## 0.3.0 - 2026-12-26
 
 ### Added
 
