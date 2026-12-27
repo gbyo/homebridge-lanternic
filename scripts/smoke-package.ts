@@ -126,6 +126,48 @@ const runHomebridge = async (installDir: string, hbDir: string, bridgePort: numb
   });
 };
 
+const checkCalibrator = async (pluginRoot: string, installDir: string, port: number) => {
+  const child = spawn(process.execPath, [join(pluginRoot, 'dist', 'tools', 'calibrate.js')], {
+    cwd: installDir,
+    env: { ...process.env, LANTERNIC_CALIBRATE_PORT: String(port) },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+
+  child.stderr.on('data', chunk => {
+    output += chunk.toString('utf8');
+  });
+
+  try {
+    await new Promise<void>((resolvePromise, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Timed out starting the calibrator:\n${output}`)), 15_000);
+
+      child.stdout.on('data', chunk => {
+        output += chunk.toString('utf8');
+
+        if (output.includes('LanternIC calibration app:')) {
+          clearTimeout(timer);
+          resolvePromise();
+        }
+      });
+      child.on('exit', () => {
+        clearTimeout(timer);
+        reject(new Error(`Calibrator exited early:\n${output}`));
+      });
+    });
+
+    for (const path of ['/', '/app.js', '/styles.css']) {
+      const response = await fetch(`http://127.0.0.1:${port}${path}`);
+
+      if (response.status !== 200) {
+        throw new Error(`Calibrator returned ${response.status} for ${path}`);
+      }
+    }
+  } finally {
+    child.kill();
+  }
+};
+
 const tempRoot = await mkdtemp(join(tmpdir(), 'lanternic-package-smoke-'));
 
 try {
@@ -159,6 +201,8 @@ try {
   run(process.execPath, ['-e', "import('homebridge-lanternic').then(m => { if (typeof m.default !== 'function') throw new Error('default export is not a function'); })"], {
     cwd: installDir,
   });
+
+  await checkCalibrator(pluginRoot, installDir, bridgePort + 100);
 
   await writeHomebridgeConfig(hbDir, bridgePort);
   await runHomebridge(installDir, hbDir, bridgePort);

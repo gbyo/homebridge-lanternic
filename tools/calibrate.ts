@@ -8,7 +8,11 @@ import { fileURLToPath, URL } from 'node:url';
 import { withBindings } from '@stoprocent/noble';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
-const staticRoot = join(root, 'calibrator');
+// The page assets live in tools/calibrator, which is two levels up from dist/tools once built.
+const sourceRoot = join(root, 'calibrator');
+const staticRoot = existsSync(join(sourceRoot, 'index.html'))
+  ? sourceRoot
+  : join(root, '..', '..', 'tools', 'calibrator');
 const profilePath = join(process.cwd(), '.lanternic-calibration.json');
 
 const binding = (process.env.LANTERNIC_BINDING as any) ?? 'default';

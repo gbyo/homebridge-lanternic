@@ -2,17 +2,17 @@
   "name": "homebridge-lanternic",
   "displayName": "LanternIC",
   "type": "module",
-  "version": "0.2.4",
+  "version": "0.2.5",
   "description": "Homebridge plugin for BLE RGBIC/RGBWIC light strips controlled by the Magic Lantern app.",
   "author": "Gibson Bell",
   "license": "MIT",
-  "homepage": "https://github.com/Gibsonmb71/homebridge-lanternic#readme",
+  "homepage": "https://github.com/gbyo/homebridge-lanternic#readme",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Gibsonmb71/homebridge-lanternic.git"
+    "url": "git+https://github.com/gbyo/homebridge-lanternic.git"
   },
   "bugs": {
-    "url": "https://github.com/Gibsonmb71/homebridge-lanternic/issues"
+    "url": "https://github.com/gbyo/homebridge-lanternic/issues"
   },
   "keywords": [
     "homebridge-plugin",
@@ -47,7 +47,7 @@
   },
   "scripts": {
     "build": "rimraf ./dist && tsc -p tsconfig.build.json && tsc -p tools/calibrator/tsconfig.json",
-    "calibrate": "tsx tools/calibrate.ts",
+    "calibrate": "tsc -p tools/calibrator/tsconfig.json && tsx tools/calibrate.ts",
     "explore": "tsx tools/explore.ts",
     "lint": "eslint . --max-warnings=0",
     "scan": "tsx tools/scan.ts",

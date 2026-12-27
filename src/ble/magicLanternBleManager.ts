@@ -328,7 +328,7 @@ export class MagicLanternBleClient {
 
     const peripheral = await this.manager.findPeripheral(this.device);
 
-    this.disconnectListener = () => {
+    const onDisconnect = () => {
       this.log.debug(`[${this.device.name}] BLE peripheral disconnected`);
       this.peripheral = undefined;
       this.characteristic = undefined;
@@ -338,32 +338,70 @@ export class MagicLanternBleClient {
         this.scheduleReconnect();
       }
     };
-    peripheral.on('disconnect', this.disconnectListener);
+    this.disconnectListener = onDisconnect;
+    peripheral.on('disconnect', onDisconnect);
 
-    await withTimeout(
-      peripheral.connectAsync(),
-      this.manager.options.connectTimeoutMs,
-      `Timed out connecting to ${this.device.name}`,
-    );
+    let characteristic: NobleCharacteristic;
 
-    const { characteristics } = await peripheral.discoverSomeServicesAndCharacteristicsAsync(
-      [this.manager.options.serviceUuid],
-      [this.manager.options.characteristicUuid],
-    );
-
-    const characteristic = characteristics[0];
-
-    if (!characteristic) {
-      await peripheral.disconnectAsync();
-      throw new Error(
-        `Missing Magic Lantern characteristic ${this.manager.options.serviceUuid}/${this.manager.options.characteristicUuid}`,
+    try {
+      await withTimeout(
+        peripheral.connectAsync(),
+        this.manager.options.connectTimeoutMs,
+        `Timed out connecting to ${this.device.name}`,
       );
+      characteristic = await this.discoverCharacteristic(peripheral);
+    } catch (error) {
+      // this.peripheral is not set yet, so disconnect() cannot clean this attempt up.
+      peripheral.removeListener('disconnect', onDisconnect);
+      this.disconnectListener = undefined;
+      await this.abandonConnection(peripheral);
+      throw error;
     }
 
     this.peripheral = peripheral;
     this.characteristic = characteristic;
     this.reconnectDelayMs = this.manager.options.reconnectDelayMs;
     this.log.debug(`[${this.device.name}] BLE connected`);
+  }
+
+  private async discoverCharacteristic(peripheral: NoblePeripheral): Promise<NobleCharacteristic> {
+    const { characteristics } = await withTimeout(
+      peripheral.discoverSomeServicesAndCharacteristicsAsync(
+        [this.manager.options.serviceUuid],
+        [this.manager.options.characteristicUuid],
+      ),
+      this.manager.options.connectTimeoutMs,
+      `Timed out discovering services on ${this.device.name}`,
+    );
+
+    const characteristic = characteristics[0];
+
+    if (!characteristic) {
+      throw new Error(
+        `Missing Magic Lantern characteristic ${this.manager.options.serviceUuid}/${this.manager.options.characteristicUuid}`,
+      );
+    }
+
+    return characteristic;
+  }
+
+  private async abandonConnection(peripheral: NoblePeripheral): Promise<void> {
+    try {
+      if (peripheral.state === 'connecting') {
+        peripheral.cancelConnect?.();
+      } else if (peripheral.state === 'connected') {
+        await withTimeout(
+          peripheral.disconnectAsync(),
+          this.manager.options.connectTimeoutMs,
+          `Timed out disconnecting from ${this.device.name}`,
+        );
+      }
+    } catch (error) {
+      this.log.debug(
+        `[${this.device.name}] BLE cleanup after failed connection failed:`,
+        error instanceof Error ? error.message : String(error),
+      );
+    }
   }
 
   private async write(command: Buffer): Promise<void> {
