@@ -6,6 +6,22 @@ export type PowerMode = 'native' | 'rgbBlack' | 'both';
 
 export type BrightnessMode = 'rgb' | 'native' | 'both';
 
+/** How HomeKit colour temperature is produced; `off` leaves the control out. */
+export type WhiteMode = 'off' | 'native' | 'rgb';
+
+export type EffectNumbering = 'standard' | 'shifted';
+
+export interface LanternIcEffectConfig {
+  effect: number;
+  name?: string;
+  speed?: number;
+}
+
+export interface LanternIcSceneConfig {
+  scene: number;
+  name?: string;
+}
+
 export type NobleBinding = 'default' | 'hci' | 'mac' | 'win';
 
 export type HciDriver = 'default' | 'native' | 'usb' | 'uart';
@@ -21,6 +37,10 @@ export interface LanternIcDeviceConfig {
   colorOrder?: ColorOrder;
   powerMode?: PowerMode;
   brightnessMode?: BrightnessMode;
+  whiteMode?: WhiteMode;
+  effectNumbering?: EffectNumbering;
+  effects?: LanternIcEffectConfig[];
+  scenes?: LanternIcSceneConfig[];
 }
 
 export interface LanternIcDiscoveryConfig {
@@ -68,6 +88,14 @@ export interface LanternIcStoredState {
   brightness?: number;
   hue?: number;
   saturation?: number;
+  /** Mireds. */
+  colorTemperature?: number;
+  /** The white LEDs are lit instead of the RGB ones. */
+  white?: boolean;
+  /** Subtype of the effect or scene switch that is on. */
+  activeSwitch?: string;
+  /** The strip's own brightness was lowered, which would also dim an RGB-scaled colour. */
+  nativeDimmed?: boolean;
 }
 
 export interface LanternIcAccessoryContext {

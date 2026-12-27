@@ -17,11 +17,13 @@ These unbranded Magic Lantern BLE strips ship with multiple firmware variants so
 - On/off with RGB-black fallback plus optional native Magic Lantern power frames
 - Brightness via RGB scaling by default, with optional native Magic Lantern brightness frames
 - HomeKit on/off, brightness, and color control confirmed on a `MELK-OC21WCT31` strip
+- Optional white temperature control, using separate white LEDs or mixed from RGB
+- Optional switches for the strip's built-in effects and scenes
 - Homebridge UI config schema
 - BLE discovery with log snippets and optional auto-add
 - Serialized BLE writes with timeout, retry/backoff, background recovery search, reconnect, and optional keep-alive
 
-Effects and segment control are not supported as there is no good way to expose them in Apple Home (that i've found)
+Segment control is not supported as there is no good way to expose it in Apple Home (that i've found)
 
 ## Install
 
@@ -202,6 +204,39 @@ Add advanced fields only if you need them. for example:
 }
 ```
 
+## White Temperature
+
+Set `White Temperature` on a strip to add warm-to-cool white in Apple Home:
+
+- `White LEDs` (`"whiteMode": "native"`) lights the strip's separate white LEDs.
+- `Mixed From RGB` (`"whiteMode": "rgb"`) is for strips without white LEDs.
+
+To check for white LEDs, stop Homebridge, turn the strip on, and send full warm white. If the strip goes dark, use `Mixed From RGB`.
+
+```sh
+lanternic-send <address> raw 7e0605026400ff08ef
+```
+
+## Effects and Scenes
+
+Add the effects and scenes you want under `Effect Switches` and `Scene Switches`. Each becomes a switch that works with Siri, automations, and Home scenes:
+
+```json
+{
+  "name": "TV Strip",
+  "address": "BE:16:70:00:08:2A",
+  "whiteMode": "native",
+  "effects": [{ "effect": 208, "name": "Marquee", "speed": 60 }],
+  "scenes": [{ "scene": 13 }]
+}
+```
+
+- One switch can be on at a time. Turning it off returns to the last color or white.
+- Picking a color or white, or turning the light off, turns the switch off.
+- If the names don't match what plays (Yellow Marquee is cyan), set `effectNumbering` to `shifted`.
+
+White LEDs, effects, and scenes are dimmed with the native brightness frame, whatever `brightnessMode` is. White LEDs are confirmed on the `MELK-OC21WCT31` below; effects and scenes have not been confirmed on it yet.
+
 ## Troubleshooting
 Since each strip is different, you may need to configure your settings differently.
 
@@ -239,8 +274,12 @@ The core frames available here are:
 - Brightness: `7e0401xx01ffff00ef`, where `xx` is 0-100 decimal encoded as one byte
 - Effect speed: `7e0402xxffffff00ef`, where `xx` is 0-100 decimal encoded as one byte
 - Basic effect: `7e0503xx06ffff00ef`
+- Scene: `7e0531xx07ffff01ef`, where `xx` is 1-28
+- White LEDs: `7e060502wwccff08ef`, where `ww` and `cc` are the warm and cold shares, 0-100
 
 > These Magic Lantern BLE frame notes are based on some packet-captures from [@kassabov](https://github.com/kassabov) in Home Assistant Core issue [#145934](https://github.com/home-assistant/core/issues/145934). (thanks!)
+>
+> Scene and white frames, and the effect and scene lists, come from [@wxx9248](https://github.com/wxx9248)'s [MELK protocol notes](https://github.com/wxx9248/Corner-Floor-Lamp-Controller).
 
 - Home Assistant Core issue: <https://github.com/home-assistant/core/issues/145934>
 - Home Assistant community thread: <https://community.home-assistant.io/t/new-integration-for-ble-magic-lantern/454055>
@@ -254,6 +293,7 @@ The command builders are isolated so we can add variants if your strip uses a sl
 ## Known Hardware Notes
 
 - HomeKit on/off, brightness, and RGB color control are confirmed on the MELK firmware above.
+- The white LED frame lights separate warm and cool white LEDs on the same `MELK-OC21WCT31` strip.
 - Native power and brightness frames are implemented, but still need more real-strip validation because some Magic Lantern-family firmware appears to accept RGB frames while ignoring one or both native frames.
 - If color works but power or brightness does not, use `lanternic-send <address> raw <hex-frame>` while testing candidate frames and open an issue with the model name, firmware string from `lanternic-explore`, and the working frame.
 - Avoid enabling discovery `autoAdd` until your filters are tight. Some nearby BLE devices can share generic names or services and should not be bridged as lights.

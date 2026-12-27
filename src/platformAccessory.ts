@@ -3,13 +3,21 @@ import type { CharacteristicValue, PlatformAccessory, Service } from 'homebridge
 import { applyColorOrder, clampPercent, hsbToRgb } from './color.js';
 import type { MagicLanternBleClient } from './ble/magicLanternBleManager.js';
 import {
+  buildBasicEffectCommand,
+  buildBrightnessCommand,
   buildColorCommand,
+  buildEffectSpeedCommand,
   buildNativeBrightnessCommands,
   buildPowerOffCommands,
   buildPowerOnPrefixCommands,
+  buildSceneCommand,
+  buildWhiteCommand,
   shouldScaleRgbBrightness,
+  shouldUseNativeBrightness,
+  shouldUseRgbBlackOff,
 } from './ble/magicLanternCommands.js';
-import type { BrightnessMode, LanternIcAccessoryContext, LanternIcDeviceConfig, PowerMode } from './types.js';
+import { EFFECTS, effectCode, MAX_MIREDS, MIN_MIREDS, SCENES, warmPercent } from './effects.js';
+import type { BrightnessMode, LanternIcAccessoryContext, LanternIcDeviceConfig, PowerMode, WhiteMode } from './types.js';
 import type { LanternIcPlatform } from './platform.js';
 
 interface LightState {
@@ -17,18 +25,33 @@ interface LightState {
   brightness: number;
   hue: number;
   saturation: number;
+  colorTemperature: number;
+  white: boolean;
+  activeSwitch?: string;
+  nativeDimmed: boolean;
+}
+
+interface LookSwitch {
+  name: string;
+  service: Service;
+  commands: () => Buffer[];
 }
 
 export class LanternIcPlatformAccessory {
   private static readonly writeFailureLogWindowMs = 60_000;
+  // A Home scene that includes this light sends its colour and its switches together; the switch should win.
+  private static readonly switchPriorityMs = 500;
 
   private readonly device: LanternIcDeviceConfig;
   private readonly client: MagicLanternBleClient;
   private readonly accessory: PlatformAccessory<LanternIcAccessoryContext>;
   private readonly service: Service;
   private readonly state: LightState;
-  private colorTimer?: ReturnType<typeof setTimeout>;
-  private colorWriteWaiters: Array<{
+  private readonly switches = new Map<string, LookSwitch>();
+  private switchActivatedAt = 0;
+  private powerOnPending = false;
+  private lookTimer?: ReturnType<typeof setTimeout>;
+  private lookWriteWaiters: Array<{
     resolve: () => void;
     reject: (error: unknown) => void;
   }> = [];
@@ -50,6 +73,10 @@ export class LanternIcPlatformAccessory {
       brightness: accessory.context.state?.brightness ?? 100,
       hue: accessory.context.state?.hue ?? 0,
       saturation: accessory.context.state?.saturation ?? 0,
+      colorTemperature: accessory.context.state?.colorTemperature ?? MAX_MIREDS,
+      white: (accessory.context.state?.white ?? false) && this.device.whiteMode === 'native',
+      activeSwitch: accessory.context.state?.activeSwitch,
+      nativeDimmed: accessory.context.state?.nativeDimmed ?? false,
     };
 
     const informationService = accessory.getService(this.platform.Service.AccessoryInformation)
@@ -81,8 +108,82 @@ export class LanternIcPlatformAccessory {
       .onGet(() => this.state.saturation)
       .onSet(value => this.handleSet('Saturation', () => this.setSaturation(Number(value))));
 
+    this.setupColorTemperature();
+    this.setupSwitches();
+
     this.client.onReconnect(() => this.resyncAfterReconnect());
     this.client.start();
+  }
+
+  private setupColorTemperature(): void {
+    const { ColorTemperature } = this.platform.Characteristic;
+
+    if (this.whiteMode() === 'off') {
+      if (this.service.testCharacteristic(ColorTemperature)) {
+        this.service.removeCharacteristic(this.service.getCharacteristic(ColorTemperature));
+      }
+      return;
+    }
+
+    this.state.colorTemperature = Math.max(MIN_MIREDS, Math.min(MAX_MIREDS, this.state.colorTemperature));
+    this.service.getCharacteristic(ColorTemperature)
+      .updateValue(this.state.colorTemperature)
+      .setProps({ minValue: MIN_MIREDS, maxValue: MAX_MIREDS })
+      .onGet(() => this.state.colorTemperature)
+      .onSet(value => this.handleSet('ColorTemperature', () => this.setColorTemperature(Number(value))));
+  }
+
+  private setupSwitches(): void {
+    for (const { effect, name, speed } of this.device.effects ?? []) {
+      const entry = EFFECTS.find(({ id }) => id === effect);
+      this.addSwitch('effect', effect, name, entry?.name, () => [
+        buildBasicEffectCommand(effectCode(effect, this.device.effectNumbering)),
+        buildEffectSpeedCommand(speed ?? 50),
+      ]);
+    }
+
+    for (const { scene, name } of this.device.scenes ?? []) {
+      const entry = SCENES.find(({ id }) => id === scene);
+      this.addSwitch('scene', scene, name, entry?.name, () => [buildSceneCommand(scene)]);
+    }
+
+    for (const service of [...this.accessory.services]) {
+      if (service.UUID === this.platform.Service.Switch.UUID && !this.switches.has(service.subtype ?? '')) {
+        this.accessory.removeService(service);
+      }
+    }
+
+    if (this.state.activeSwitch && !this.switches.has(this.state.activeSwitch)) {
+      this.state.activeSwitch = undefined;
+    }
+  }
+
+  private addSwitch(kind: string, id: number, customName: string | undefined, catalogName: string | undefined, commands: () => Buffer[]): void {
+    const subtype = `${kind}:${id}`;
+
+    if (!catalogName || this.switches.has(subtype)) {
+      this.platform.log.warn(`[${this.device.name}] Skipping ${catalogName ? 'duplicate' : 'unknown'} ${kind} ${id}`);
+      return;
+    }
+
+    const { ConfiguredName, Name, On } = this.platform.Characteristic;
+    const name = customName?.trim() || catalogName;
+    const existing = this.accessory.getServiceById(this.platform.Service.Switch, subtype);
+    const service = existing ?? this.accessory.addService(this.platform.Service.Switch, name, subtype);
+
+    // Without ConfiguredName the Home app names every switch after the light. Setting it only when
+    // the config changes keeps a name the user picked in Home.
+    if (!existing || service.getCharacteristic(Name).value !== name) {
+      service.addOptionalCharacteristic(ConfiguredName);
+      service.setCharacteristic(Name, name);
+      service.setCharacteristic(ConfiguredName, name);
+    }
+
+    service.getCharacteristic(On)
+      .onGet(() => this.state.activeSwitch === subtype)
+      .onSet(value => this.handleSet(name, () => this.setSwitch(subtype, Boolean(value))));
+
+    this.switches.set(subtype, { name, service, commands });
   }
 
   private async handleSet(characteristicName: string, operation: () => Promise<void>): Promise<void> {
@@ -114,15 +215,19 @@ export class LanternIcPlatformAccessory {
   }
 
   private async setOn(onValue: boolean): Promise<void> {
+    const commands = onValue ? [] : this.buildOffCommands();
     this.state.on = onValue;
-    this.saveState();
 
     if (!onValue) {
-      await this.client.writeCommands(buildPowerOffCommands(this.powerMode()));
+      this.activateSwitch(undefined);
+      this.powerOnPending = false;
+      this.saveState();
+      await this.client.writeCommands(commands);
       return;
     }
 
-    await this.client.writeCommands(this.buildPowerOnCommands());
+    this.saveState();
+    await this.writeLook(true);
   }
 
   private async setBrightness(value: CharacteristicValue): Promise<void> {
@@ -133,37 +238,99 @@ export class LanternIcPlatformAccessory {
       return;
     }
 
+    if (this.usesNativeLook()) {
+      this.state.nativeDimmed = true;
+      await this.client.writeCommands([buildBrightnessCommand(this.state.brightness)]);
+      return;
+    }
+
     await this.client.writeCommands(this.buildBrightnessUpdateCommands());
   }
 
   private async setHue(value: CharacteristicValue): Promise<void> {
     this.state.hue = Number(value);
-    this.saveState();
-    await this.scheduleColorWrite();
+    this.selectColor(false);
+    await this.scheduleLookWrite();
   }
 
   private async setSaturation(value: CharacteristicValue): Promise<void> {
     this.state.saturation = clampPercent(Number(value));
-    this.saveState();
-    await this.scheduleColorWrite();
+    this.selectColor(false);
+    await this.scheduleLookWrite();
   }
 
-  private async scheduleColorWrite(): Promise<void> {
+  private async setColorTemperature(mireds: number): Promise<void> {
+    const { Hue, Saturation } = this.platform.Characteristic;
+    const { hue, saturation } = this.platform.api.hap.ColorUtils.colorTemperatureToHueAndSaturation(mireds);
+    this.state.colorTemperature = mireds;
+    this.state.hue = hue;
+    this.state.saturation = saturation;
+    // Home draws the light from hue and saturation, so keep them in step.
+    this.service.updateCharacteristic(Hue, hue);
+    this.service.updateCharacteristic(Saturation, saturation);
+    this.selectColor(this.whiteMode() === 'native');
+    await this.scheduleLookWrite();
+  }
+
+  private async setSwitch(subtype: string, on: boolean): Promise<void> {
+    if (!on && this.state.activeSwitch !== subtype) {
+      return;
+    }
+
+    this.activateSwitch(on ? subtype : undefined);
+
+    if (on) {
+      this.switchActivatedAt = Date.now();
+
+      if (!this.state.on) {
+        this.state.on = true;
+        this.powerOnPending = true;
+        this.service.updateCharacteristic(this.platform.Characteristic.On, true);
+      }
+    }
+
+    this.saveState();
+    await this.scheduleLookWrite();
+  }
+
+  private selectColor(white: boolean): void {
+    this.state.white = white;
+
+    if (Date.now() - this.switchActivatedAt > LanternIcPlatformAccessory.switchPriorityMs) {
+      this.activateSwitch(undefined);
+    }
+
+    this.saveState();
+  }
+
+  private activateSwitch(subtype: string | undefined): void {
+    this.state.activeSwitch = subtype;
+
+    for (const [key, { service }] of this.switches) {
+      service.updateCharacteristic(this.platform.Characteristic.On, key === subtype);
+    }
+  }
+
+  private async scheduleLookWrite(): Promise<void> {
     if (!this.state.on) {
       return;
     }
 
-    if (this.colorTimer) {
-      clearTimeout(this.colorTimer);
+    if (this.lookTimer) {
+      clearTimeout(this.lookTimer);
     }
 
     await new Promise<void>((resolve, reject) => {
-      this.colorWriteWaiters.push({ resolve, reject });
-      this.colorTimer = setTimeout(() => {
-        const waiters = this.colorWriteWaiters.splice(0);
-        this.colorTimer = undefined;
+      this.lookWriteWaiters.push({ resolve, reject });
+      this.lookTimer = setTimeout(() => {
+        const waiters = this.lookWriteWaiters.splice(0);
+        this.lookTimer = undefined;
 
-        this.client.writeCommands([this.buildCurrentColorCommand()])
+        // The light may have been turned off while this was waiting.
+        const write = this.state.on ? this.writeLook(this.powerOnPending) : Promise.resolve();
+        this.powerOnPending = false;
+
+        write
           .then(() => {
             for (const waiter of waiters) {
               waiter.resolve();
@@ -185,10 +352,50 @@ export class LanternIcPlatformAccessory {
     return buildColorCommand(ordered);
   }
 
-  private buildPowerOnCommands(): Buffer[] {
+  /** Effects, scenes and white LEDs can only be dimmed by the strip's own brightness command. */
+  private usesNativeLook(): boolean {
+    return this.state.white || this.state.activeSwitch !== undefined;
+  }
+
+  private buildNativeLookCommands(): Buffer[] {
+    const warm = warmPercent(this.state.colorTemperature);
+    const active = this.state.activeSwitch ? this.switches.get(this.state.activeSwitch) : undefined;
+
     return [
-      ...buildPowerOnPrefixCommands(this.powerMode(), this.brightnessMode(), this.state.brightness),
+      ...(active ? active.commands() : [buildWhiteCommand(warm, 100 - warm)]),
+      buildBrightnessCommand(this.state.brightness),
+    ];
+  }
+
+  private async writeLook(powerOn: boolean): Promise<void> {
+    if (this.usesNativeLook()) {
+      this.state.nativeDimmed = true;
+      this.saveState();
+      await this.client.writeCommands([
+        ...(powerOn ? buildPowerOnPrefixCommands(this.powerMode()) : []),
+        ...this.buildNativeLookCommands(),
+      ]);
+      return;
+    }
+
+    const undim = this.state.nativeDimmed;
+    await this.client.writeCommands([
+      ...(powerOn ? buildPowerOnPrefixCommands(this.powerMode(), this.brightnessMode(), this.state.brightness) : []),
+      ...(undim ? [buildBrightnessCommand(shouldUseNativeBrightness(this.brightnessMode()) ? this.state.brightness : 100)] : []),
       this.buildCurrentColorCommand(),
+    ]);
+
+    if (undim && !this.usesNativeLook()) {
+      this.state.nativeDimmed = false;
+      this.saveState();
+    }
+  }
+
+  private buildOffCommands(): Buffer[] {
+    return [
+      // RGB black does not reach the white LEDs.
+      ...(this.state.white && shouldUseRgbBlackOff(this.powerMode()) ? [buildWhiteCommand(0, 0)] : []),
+      ...buildPowerOffCommands(this.powerMode()),
     ];
   }
 
@@ -203,15 +410,22 @@ export class LanternIcPlatformAccessory {
     return this.device.powerMode ?? 'both';
   }
 
+  private whiteMode(): WhiteMode {
+    return this.device.whiteMode ?? 'off';
+  }
+
   private brightnessMode(): BrightnessMode {
     return this.device.brightnessMode ?? 'rgb';
   }
 
   private async resyncAfterReconnect(): Promise<void> {
     this.platform.log.debug(`[${this.device.name}] Resyncing desired state after BLE reconnect`);
-    await this.client.writeCommands(
-      this.state.on ? this.buildPowerOnCommands() : buildPowerOffCommands(this.powerMode()),
-    );
+
+    if (this.state.on) {
+      await this.writeLook(true);
+    } else {
+      await this.client.writeCommands(this.buildOffCommands());
+    }
   }
 
   private saveState(): void {
