@@ -1,4 +1,4 @@
-import type { CharacteristicValue, PlatformAccessory, Service } from 'homebridge';
+import type { AdaptiveLightingController, CharacteristicValue, PlatformAccessory, Service } from 'homebridge';
 
 import { applyColorOrder, clampPercent, hsbToRgb } from './color.js';
 import type { MagicLanternBleClient } from './ble/magicLanternBleManager.js';
@@ -48,6 +48,7 @@ export class LanternIcPlatformAccessory {
   private readonly service: Service;
   private readonly state: LightState;
   private readonly switches = new Map<string, LookSwitch>();
+  private adaptiveLighting?: AdaptiveLightingController;
   private switchActivatedAt = 0;
   private powerOnPending = false;
   private lookTimer?: ReturnType<typeof setTimeout>;
@@ -130,7 +131,20 @@ export class LanternIcPlatformAccessory {
       .updateValue(this.state.colorTemperature)
       .setProps({ minValue: MIN_MIREDS, maxValue: MAX_MIREDS })
       .onGet(() => this.state.colorTemperature)
-      .onSet(value => this.handleSet('ColorTemperature', () => this.setColorTemperature(Number(value))));
+      .onSet((value, context) => this.handleSet('ColorTemperature', () => {
+        return this.setColorTemperature(Number(value), this.isAdaptiveLightingWrite(context));
+      }));
+
+    if (this.device.adaptiveLighting) {
+      const { AdaptiveLightingController: Controller, AdaptiveLightingControllerMode: Mode } = this.platform.api.hap;
+      this.adaptiveLighting = new Controller(this.service, { controllerMode: Mode.AUTOMATIC });
+      this.accessory.configureController(this.adaptiveLighting);
+    }
+  }
+
+  private isAdaptiveLightingWrite(context: unknown): boolean {
+    return this.adaptiveLighting !== undefined
+      && (context as { controller?: unknown } | undefined)?.controller === this.adaptiveLighting;
   }
 
   private setupSwitches(): void {
@@ -259,7 +273,8 @@ export class LanternIcPlatformAccessory {
     await this.scheduleLookWrite();
   }
 
-  private async setColorTemperature(mireds: number): Promise<void> {
+  private async setColorTemperature(mireds: number, adaptive: boolean): Promise<void> {
+    const previous = this.describeBaseLook();
     const { Hue, Saturation } = this.platform.Characteristic;
     const { hue, saturation } = this.platform.api.hap.ColorUtils.colorTemperatureToHueAndSaturation(mireds);
     this.state.colorTemperature = mireds;
@@ -268,7 +283,21 @@ export class LanternIcPlatformAccessory {
     // Home draws the light from hue and saturation, so keep them in step.
     this.service.updateCharacteristic(Hue, hue);
     this.service.updateCharacteristic(Saturation, saturation);
-    this.selectColor(this.whiteMode() === 'native');
+    const white = this.whiteMode() === 'native';
+
+    if (adaptive) {
+      // Adaptive Lighting writes every minute. Let a running effect play on, and leave the strip
+      // disconnected when the step is too small to change what it shows.
+      this.state.white = white;
+      this.saveState();
+
+      if (this.state.activeSwitch || this.describeBaseLook() === previous) {
+        return;
+      }
+    } else {
+      this.selectColor(white);
+    }
+
     await this.scheduleLookWrite();
   }
 
@@ -357,12 +386,21 @@ export class LanternIcPlatformAccessory {
     return this.state.white || this.state.activeSwitch !== undefined;
   }
 
-  private buildNativeLookCommands(): Buffer[] {
+  private buildWhiteLookCommand(): Buffer {
     const warm = warmPercent(this.state.colorTemperature);
+    return buildWhiteCommand(warm, 100 - warm);
+  }
+
+  /** The color or white underneath any running effect. */
+  private describeBaseLook(): string {
+    return (this.state.white ? this.buildWhiteLookCommand() : this.buildCurrentColorCommand()).toString('hex');
+  }
+
+  private buildNativeLookCommands(): Buffer[] {
     const active = this.state.activeSwitch ? this.switches.get(this.state.activeSwitch) : undefined;
 
     return [
-      ...(active ? active.commands() : [buildWhiteCommand(warm, 100 - warm)]),
+      ...(active ? active.commands() : [this.buildWhiteLookCommand()]),
       buildBrightnessCommand(this.state.brightness),
     ];
   }

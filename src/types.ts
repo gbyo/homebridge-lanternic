@@ -38,6 +38,7 @@ export interface LanternIcDeviceConfig {
   powerMode?: PowerMode;
   brightnessMode?: BrightnessMode;
   whiteMode?: WhiteMode;
+  adaptiveLighting?: boolean;
   effectNumbering?: EffectNumbering;
   effects?: LanternIcEffectConfig[];
   scenes?: LanternIcSceneConfig[];

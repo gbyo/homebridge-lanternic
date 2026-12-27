@@ -17,7 +17,7 @@ These unbranded Magic Lantern BLE strips ship with multiple firmware variants so
 - On/off with RGB-black fallback plus optional native Magic Lantern power frames
 - Brightness via RGB scaling by default, with optional native Magic Lantern brightness frames
 - HomeKit on/off, brightness, and color control confirmed on a `MELK-OC21WCT31` strip
-- Optional white temperature control, using separate white LEDs or mixed from RGB
+- Optional white temperature control, using separate white LEDs or mixed from RGB, with optional Adaptive Lighting
 - Optional switches for the strip's built-in effects and scenes
 - Homebridge UI config schema
 - BLE discovery with log snippets and optional auto-add
@@ -217,6 +217,13 @@ To check for white LEDs, stop Homebridge, turn the strip on, and send full warm 
 lanternic-send <address> raw 7e0605026400ff08ef
 ```
 
+### Adaptive Lighting
+
+`Adaptive Lighting` (`"adaptiveLighting": true`) lets Apple Home shift the white from cool to warm through the day. It needs `White Temperature` and a home hub, and is off by default. Turn it on for the light in the Home app after restarting Homebridge.
+
+- Picking a color or white yourself stops it, as with any light. Effects and scenes pause it.
+- The strip is only contacted when the white visibly changes, but Homebridge still reconnects often. Leave this off if you also use a phone app with the strip.
+
 ## Effects and Scenes
 
 Add the effects and scenes you want under `Effect Switches` and `Scene Switches`. Each becomes a switch that works with Siri, automations, and Home scenes:
@@ -233,7 +240,7 @@ Add the effects and scenes you want under `Effect Switches` and `Scene Switches`
 
 - One switch can be on at a time. Turning it off returns to the last color or white.
 - Picking a color or white, or turning the light off, turns the switch off.
-- If the names don't match what plays (Yellow Marquee is cyan), set `effectNumbering` to `shifted`.
+- If the names don't match what plays (Yellow Marquee is cyan), set `Effect Numbering` (`effectNumbering`) to `shifted` in the advanced strip settings.
 
 White LEDs, effects, and scenes are dimmed with the native brightness frame, whatever `brightnessMode` is. White LEDs are confirmed on the `MELK-OC21WCT31` below; effects and scenes have not been confirmed on it yet.
 
