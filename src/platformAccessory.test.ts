@@ -7,7 +7,7 @@ import type { LanternIcPlatform } from './platform.js';
 import { LanternIcPlatformAccessory } from './platformAccessory.js';
 import type { LanternIcAccessoryContext, LanternIcDeviceConfig } from './types.js';
 
-type SetHandler = (value: CharacteristicValue) => void | Promise<void>;
+type SetHandler = (value: CharacteristicValue, context?: unknown) => void | Promise<void>;
 type GetHandler = () => CharacteristicValue | Promise<CharacteristicValue>;
 
 class FakeCharacteristic {
@@ -34,9 +34,9 @@ class FakeCharacteristic {
     return this;
   }
 
-  async set(value: CharacteristicValue): Promise<void> {
+  async set(value: CharacteristicValue, context?: unknown): Promise<void> {
     assert.ok(this.setHandler, 'expected set handler to be registered');
-    await this.setHandler(value);
+    await this.setHandler(value, context);
   }
 
   async get(): Promise<CharacteristicValue> {
@@ -96,6 +96,11 @@ class FakeAccessory {
   };
   readonly displayName = 'LED Strip';
   services: FakeService[] = [];
+  controllers: unknown[] = [];
+
+  configureController(controller: unknown): void {
+    this.controllers.push(controller);
+  }
 
   constructor(options: Partial<LanternIcDeviceConfig> = {}) {
     Object.assign(this.context.device!, options);
@@ -184,7 +189,11 @@ const createPlatformAccessory = (
     Characteristic: characteristicNames,
     Service: serviceNames,
     api: {
-      hap: { ColorUtils: { colorTemperatureToHueAndSaturation: () => ({ hue: 28, saturation: 65 }) } },
+      hap: {
+        AdaptiveLightingController: class {},
+        AdaptiveLightingControllerMode: { AUTOMATIC: 1 },
+        ColorUtils: { colorTemperatureToHueAndSaturation: () => ({ hue: 28, saturation: 65 }) },
+      },
       updatePlatformAccessories: () => undefined,
     },
     ble: {
@@ -382,4 +391,33 @@ test('switches removed from the config are removed from the accessory', () => {
   accessory.context.device!.scenes = [{ scene: 2 }];
   createPlatformAccessory(async () => undefined, {}, accessory);
   assert.deepEqual(accessory.services.filter(service => service.UUID === 'Switch').map(service => service.subtype), ['scene:2']);
+});
+
+test('adaptive lighting is only offered when enabled with a white mode', () => {
+  assert.equal(recordingAccessory({ whiteMode: 'native' }).accessory.controllers.length, 0);
+  assert.equal(recordingAccessory({ adaptiveLighting: true }).accessory.controllers.length, 0);
+  assert.equal(recordingAccessory({ whiteMode: 'rgb', adaptiveLighting: true }).accessory.controllers.length, 1);
+});
+
+test('adaptive lighting skips invisible steps and does not interrupt effects', async () => {
+  const { accessory, light, take } = recordingAccessory({ whiteMode: 'native', adaptiveLighting: true, scenes: [{ scene: 1 }] });
+  const adapt = (mireds: number) => light.characteristic('ColorTemperature').set(mireds, { controller: accessory.controllers[0] });
+  await adapt(200);
+  assert.deepEqual(take(), [], 'light is off');
+
+  await light.characteristic('On').set(true);
+  assert.equal(take()[1], '7e060502164eff08ef');
+  await adapt(200.5);
+  assert.deepEqual(take(), [], 'same frame');
+  await adapt(300);
+  assert.equal(take()[0], '7e0605024420ff08ef');
+
+  await accessory.switch('scene:1').set(true);
+  take();
+  await adapt(370);
+  assert.deepEqual(take(), [], 'effect keeps playing');
+  assert.equal(await accessory.switch('scene:1').get(), true);
+
+  await accessory.switch('scene:1').set(false);
+  assert.equal(take()[0], '7e0605026400ff08ef', 'returns to the current adaptive white');
 });

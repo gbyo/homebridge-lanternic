@@ -72,6 +72,15 @@
                 }
               ]
             },
+            "adaptiveLighting": {
+              "title": "Adaptive Lighting",
+              "type": "boolean",
+              "default": false,
+              "description": "Lets Apple Home shift white from cool to warm through the day. Homebridge reconnects to the strip often while this is active, which can block phone apps from connecting.",
+              "condition": {
+                "functionBody": "return model.devices && model.devices[arrayIndices] && ['native', 'rgb'].includes(model.devices[arrayIndices].whiteMode);"
+              }
+            },
             "effects": {
               "title": "Effect Switches",
               "type": "array",
@@ -1588,7 +1597,7 @@
               "type": "string",
               "default": "Magic Lantern RGBIC",
               "condition": {
-                "functionBody": "return model.devices && model.devices.showAdvanced === true;"
+                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].showAdvanced === true;"
               }
             },
             "manufacturer": {
@@ -1596,7 +1605,7 @@
               "type": "string",
               "default": "Magic Lantern",
               "condition": {
-                "functionBody": "return model.devices && model.devices.showAdvanced === true;"
+                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].showAdvanced === true;"
               }
             },
             "colorOrder": {
@@ -1605,7 +1614,7 @@
               "default": "rgb",
               "description": "Change this only if red, green, and blue appear swapped in HomeKit.",
               "condition": {
-                "functionBody": "return model.devices && model.devices.showAdvanced === true;"
+                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].showAdvanced === true;"
               },
               "oneOf": [
                 {
@@ -1652,7 +1661,7 @@
               "default": "both",
               "description": "Both sends RGB black before the native off frame. This is the safest default for firmware that accepts RGB colors but ignores native power frames.",
               "condition": {
-                "functionBody": "return model.devices && model.devices.showAdvanced === true;"
+                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].showAdvanced === true;"
               },
               "oneOf": [
                 {
@@ -1681,7 +1690,7 @@
               "default": "rgb",
               "description": "RGB scaling dims by changing RGB values, which works on strips that ignore native brightness frames.",
               "condition": {
-                "functionBody": "return model.devices && model.devices.showAdvanced === true;"
+                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].showAdvanced === true;"
               },
               "oneOf": [
                 {
@@ -1710,7 +1719,7 @@
               "default": "standard",
               "description": "If Yellow Marquee plays cyan, choose Shifted By One.",
               "condition": {
-                "functionBody": "return model.devices && model.devices.showAdvanced === true;"
+                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].showAdvanced === true;"
               },
               "oneOf": [
                 {
