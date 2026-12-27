@@ -8,6 +8,7 @@ import type {
 } from 'homebridge';
 
 import { MagicLanternBleManager, type CandidateDevice } from './ble/magicLanternBleManager.js';
+import { describeLightType, guessLightType } from './ble/trionesCommands.js';
 import { LanternIcPlatformAccessory } from './platformAccessory.js';
 import { PLATFORM_NAME, PLUGIN_NAME } from './settings.js';
 import type { LanternIcAccessoryContext, LanternIcDeviceConfig, LanternIcPlatformConfig } from './types.js';
@@ -115,7 +116,7 @@ export class LanternIcPlatform implements DynamicPlatformPlugin {
     ];
 
     try {
-      this.log.info(`Scanning ${scanSeconds}s for Magic Lantern BLE candidates...`);
+      this.log.info(`Scanning ${scanSeconds}s for BLE light candidates...`);
       const candidates = await this.ble.discoverCandidates(scanSeconds * 1000, {
         minRssi: this.config.discovery?.minRssi,
         namePrefixes,
@@ -123,7 +124,7 @@ export class LanternIcPlatform implements DynamicPlatformPlugin {
       });
 
       if (candidates.length === 0) {
-        this.log.info('No Magic Lantern BLE candidates found during discovery scan.');
+        this.log.info('No BLE light candidates found during discovery scan.');
         return true;
       }
 
@@ -160,8 +161,7 @@ export class LanternIcPlatform implements DynamicPlatformPlugin {
     return {
       name: candidate.name || `LanternIC ${candidate.id.slice(-6)}`,
       address: candidate.address || candidate.id,
-      manufacturer: 'Magic Lantern',
-      model: 'Magic Lantern RGBIC',
+      ...describeLightType(guessLightType(candidate.name, candidate.serviceUuids)),
       colorOrder: 'rgb',
     };
   }

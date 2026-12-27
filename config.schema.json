@@ -46,11 +46,31 @@
               "description": "Use the address printed in LanternIC discovery logs. Colons are optional.",
               "placeholder": "BE:16:70:00:08:2A"
             },
+            "type": {
+              "title": "Light Type",
+              "type": "string",
+              "default": "magicLantern",
+              "description": "Choose Triones if the light's Bluetooth name starts with \"Triones\".",
+              "oneOf": [
+                {
+                  "title": "Magic Lantern",
+                  "enum": [
+                    "magicLantern"
+                  ]
+                },
+                {
+                  "title": "Triones",
+                  "enum": [
+                    "triones"
+                  ]
+                }
+              ]
+            },
             "whiteMode": {
               "title": "White Temperature",
               "type": "string",
               "default": "off",
-              "description": "Adds warm-to-cool white to Apple Home. Choose White LEDs only if the strip has separate white LEDs; otherwise white is mixed from red, green, and blue.",
+              "description": "Adds warm-to-cool white to Apple Home. Choose White LEDs only if the strip has separate white LEDs; otherwise white is mixed from red, green, and blue. Triones lights always mix it.",
               "oneOf": [
                 {
                   "title": "Off",
@@ -1390,6 +1410,177 @@
                     "maximum": 100
                   }
                 }
+              },
+              "condition": {
+                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].type !== 'triones';"
+              }
+            },
+            "trionesEffects": {
+              "title": "Effect Switches",
+              "type": "array",
+              "buttonText": "Add Effect",
+              "description": "Each effect becomes a switch in Apple Home. Only one can be on at a time. Triones effects can't be dimmed.",
+              "items": {
+                "type": "object",
+                "required": [
+                  "effect"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "effect": {
+                    "title": "Effect",
+                    "type": "integer",
+                    "oneOf": [
+                      {
+                        "title": "Rainbow Fade",
+                        "enum": [
+                          37
+                        ]
+                      },
+                      {
+                        "title": "Red Pulse",
+                        "enum": [
+                          38
+                        ]
+                      },
+                      {
+                        "title": "Green Pulse",
+                        "enum": [
+                          39
+                        ]
+                      },
+                      {
+                        "title": "Blue Pulse",
+                        "enum": [
+                          40
+                        ]
+                      },
+                      {
+                        "title": "Yellow Pulse",
+                        "enum": [
+                          41
+                        ]
+                      },
+                      {
+                        "title": "Cyan Pulse",
+                        "enum": [
+                          42
+                        ]
+                      },
+                      {
+                        "title": "Purple Pulse",
+                        "enum": [
+                          43
+                        ]
+                      },
+                      {
+                        "title": "White Pulse",
+                        "enum": [
+                          44
+                        ]
+                      },
+                      {
+                        "title": "Red Green Fade",
+                        "enum": [
+                          45
+                        ]
+                      },
+                      {
+                        "title": "Red Blue Fade",
+                        "enum": [
+                          46
+                        ]
+                      },
+                      {
+                        "title": "Green Blue Fade",
+                        "enum": [
+                          47
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Strobe",
+                        "enum": [
+                          48
+                        ]
+                      },
+                      {
+                        "title": "Red Strobe",
+                        "enum": [
+                          49
+                        ]
+                      },
+                      {
+                        "title": "Green Strobe",
+                        "enum": [
+                          50
+                        ]
+                      },
+                      {
+                        "title": "Blue Strobe",
+                        "enum": [
+                          51
+                        ]
+                      },
+                      {
+                        "title": "Yellow Strobe",
+                        "enum": [
+                          52
+                        ]
+                      },
+                      {
+                        "title": "Cyan Strobe",
+                        "enum": [
+                          53
+                        ]
+                      },
+                      {
+                        "title": "Purple Strobe",
+                        "enum": [
+                          54
+                        ]
+                      },
+                      {
+                        "title": "White Strobe",
+                        "enum": [
+                          55
+                        ]
+                      },
+                      {
+                        "title": "Rainbow Jump",
+                        "enum": [
+                          56
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Fade",
+                        "enum": [
+                          97
+                        ]
+                      },
+                      {
+                        "title": "Red Green Blue Cycle",
+                        "enum": [
+                          98
+                        ]
+                      }
+                    ]
+                  },
+                  "name": {
+                    "title": "Name In Apple Home",
+                    "type": "string",
+                    "description": "Optional. Leave empty to use the name above."
+                  },
+                  "speed": {
+                    "title": "Speed",
+                    "type": "integer",
+                    "default": 50,
+                    "minimum": 0,
+                    "maximum": 100
+                  }
+                }
+              },
+              "condition": {
+                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].type === 'triones';"
               }
             },
             "scenes": {
@@ -1584,6 +1775,9 @@
                     "description": "Optional. Leave empty to use the name above."
                   }
                 }
+              },
+              "condition": {
+                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].type !== 'triones';"
               }
             },
             "showAdvanced": {
@@ -1661,7 +1855,7 @@
               "default": "both",
               "description": "Both sends RGB black before the native off frame. This is the safest default for firmware that accepts RGB colors but ignores native power frames.",
               "condition": {
-                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].showAdvanced === true;"
+                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].type !== 'triones' && model.devices[arrayIndices].showAdvanced === true;"
               },
               "oneOf": [
                 {
@@ -1690,7 +1884,7 @@
               "default": "rgb",
               "description": "RGB scaling dims by changing RGB values, which works on strips that ignore native brightness frames.",
               "condition": {
-                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].showAdvanced === true;"
+                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].type !== 'triones' && model.devices[arrayIndices].showAdvanced === true;"
               },
               "oneOf": [
                 {
@@ -1719,7 +1913,7 @@
               "default": "standard",
               "description": "If Yellow Marquee plays cyan, choose Shifted By One.",
               "condition": {
-                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].showAdvanced === true;"
+                "functionBody": "return model.devices && model.devices[arrayIndices] && model.devices[arrayIndices].type !== 'triones' && model.devices[arrayIndices].showAdvanced === true;"
               },
               "oneOf": [
                 {
@@ -1748,7 +1942,7 @@
             "title": "Scan For Light Strips On Startup",
             "type": "boolean",
             "default": true,
-            "description": "Print nearby Magic Lantern candidates in the Homebridge logs with copy/paste device snippets."
+            "description": "Print nearby light candidates in the Homebridge logs with copy/paste device snippets."
           },
           "autoAdd": {
             "title": "Automatically Add Discovered Strips",

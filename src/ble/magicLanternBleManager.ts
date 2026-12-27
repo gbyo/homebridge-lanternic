@@ -8,6 +8,7 @@ import {
   MAGIC_LANTERN_DEFAULT_CHARACTERISTIC_UUID,
   MAGIC_LANTERN_DEFAULT_SERVICE_UUID,
 } from './magicLanternCommands.js';
+import { TRIONES_CHARACTERISTIC_UUID, TRIONES_SERVICE_UUID } from './trionesCommands.js';
 import type { NobleAdapter, NobleCharacteristic, NoblePeripheral } from './nobleTypes.js';
 
 export interface MagicLanternBleOptions {
@@ -365,24 +366,37 @@ export class MagicLanternBleClient {
   }
 
   private async discoverCharacteristic(peripheral: NoblePeripheral): Promise<NobleCharacteristic> {
-    const { characteristics } = await withTimeout(
-      peripheral.discoverSomeServicesAndCharacteristicsAsync(
-        [this.manager.options.serviceUuid],
-        [this.manager.options.characteristicUuid],
-      ),
-      this.manager.options.connectTimeoutMs,
-      `Timed out discovering services on ${this.device.name}`,
-    );
+    const { serviceUuid, characteristicUuid } = this.isTriones()
+      ? { serviceUuid: TRIONES_SERVICE_UUID, characteristicUuid: TRIONES_CHARACTERISTIC_UUID }
+      : this.manager.options;
+    let characteristic: NobleCharacteristic | undefined;
 
-    const characteristic = characteristics[0];
+    try {
+      const { characteristics } = await withTimeout(
+        peripheral.discoverSomeServicesAndCharacteristicsAsync([serviceUuid], [characteristicUuid]),
+        this.manager.options.connectTimeoutMs,
+        `Timed out discovering services on ${this.device.name}`,
+      );
+      characteristic = characteristics[0];
+    } catch (error) {
+      // Noble rejects with this bare string when the service is absent.
+      if (!String(error).includes('Could not find all requested services')) {
+        throw error;
+      }
+    }
 
     if (!characteristic) {
+      const [current, other] = this.isTriones() ? ['Triones', 'Magic Lantern'] : ['Magic Lantern', 'Triones'];
       throw new Error(
-        `Missing Magic Lantern characteristic ${this.manager.options.serviceUuid}/${this.manager.options.characteristicUuid}`,
+        `Missing ${current} characteristic ${serviceUuid}/${characteristicUuid}. If this is a ${other} light, change its Light Type`,
       );
     }
 
     return characteristic;
+  }
+
+  private isTriones(): boolean {
+    return this.device.type === 'triones';
   }
 
   private async abandonConnection(peripheral: NoblePeripheral): Promise<void> {
@@ -427,7 +441,8 @@ export class MagicLanternBleClient {
       return true;
     }
 
-    return !characteristic.properties.includes('write') && characteristic.properties.includes('writeWithoutResponse');
+    // Triones control is only known to work without a response, so prefer that where it is offered.
+    return (this.isTriones() || !characteristic.properties.includes('write')) && characteristic.properties.includes('writeWithoutResponse');
   }
 
   private scheduleIdleDisconnect(): void {

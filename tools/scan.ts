@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 import { withBindings } from '@stoprocent/noble';
 
+import { describeLightType, guessLightType } from '../src/ble/trionesCommands.js';
+
 const cleanId = (value: any) => String(value ?? '').replace(/[^0-9a-f]/gi, '').toLowerCase();
 const binding = (process.env.LANTERNIC_BINDING as any) ?? 'default';
 const seconds = Number(process.env.LANTERNIC_SCAN_SECONDS ?? '20');
@@ -70,8 +72,7 @@ noble.on('discover', async (peripheral: any) => {
   const deviceConfig = {
     name: name === '(unnamed)' ? `LanternIC ${String(id).slice(-6)}` : name,
     address: id,
-    manufacturer: 'Magic Lantern',
-    model: 'Magic Lantern RGBIC',
+    ...describeLightType(guessLightType(name, advertisedServiceUuids)),
     colorOrder: 'rgb',
   };
 

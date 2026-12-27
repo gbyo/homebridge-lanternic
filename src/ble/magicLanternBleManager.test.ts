@@ -91,10 +91,12 @@ const createClient = (
   options: MagicLanternBleOptions,
   findPeripheral: () => Promise<NoblePeripheral>,
   log: ReturnType<typeof createLog>,
+  overrides: Partial<LanternIcDeviceConfig> = {},
 ): MagicLanternBleClient => {
   const device: LanternIcDeviceConfig = {
     address: 'be:16:4e:00:38:31',
     name: 'LED Strip',
+    ...overrides,
   };
   const manager = {
     findPeripheral,
@@ -245,4 +247,44 @@ test('a failed service discovery disconnects and keeps the original error', asyn
   await client.disconnect();
 
   assert.equal(peripheral.state, 'disconnected');
+});
+
+test('Triones lights are written on their own characteristic, without a response', async () => {
+  const requested: string[][] = [];
+  const responses: boolean[] = [];
+  const peripheral = createPeripheral([]);
+  peripheral.discoverSomeServicesAndCharacteristicsAsync = async (services, characteristics) => {
+    requested.push(services, characteristics);
+    return {
+      characteristics: [{
+        properties: ['write', 'writeWithoutResponse'],
+        uuid: 'ffd9',
+        writeAsync: async (_data, withoutResponse) => {
+          responses.push(withoutResponse);
+        },
+      }],
+    };
+  };
+  const client = createClient(createOptions({ writeMode: 'auto' }), findOnce(peripheral), createLog(), { type: 'triones' });
+
+  await client.writeCommands([Buffer.from('cc2333', 'hex')]);
+
+  assert.deepEqual(requested, [['ffd5'], ['ffd9']]);
+  assert.deepEqual(responses, [true]);
+});
+
+test('a light set to the wrong type says so', async () => {
+  for (const [type, message] of [
+    ['magicLantern', /Missing Magic Lantern characteristic fff0\/fff3. If this is a Triones light/],
+    ['triones', /Missing Triones characteristic ffd5\/ffd9. If this is a Magic Lantern light/],
+  ] as const) {
+    const peripheral = createPeripheral([]);
+    // Noble rejects with a string, not an Error.
+    peripheral.discoverSomeServicesAndCharacteristicsAsync = () => Promise.reject('Could not find all requested services');
+    const client = createClient(createOptions(), findOnce(peripheral), createLog(), { type });
+
+    await assert.rejects(client.writeCommands([Buffer.from([0x01])]), message);
+    await client.disconnect();
+    assert.equal(peripheral.state, 'disconnected');
+  }
 });
