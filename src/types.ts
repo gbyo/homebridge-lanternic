@@ -9,6 +9,9 @@ export type BrightnessMode = 'rgb' | 'native' | 'both';
 /** How HomeKit colour temperature is produced; `off` leaves the control out. */
 export type WhiteMode = 'off' | 'native' | 'rgb';
 
+/** Which Bluetooth protocol the light speaks. */
+export type LightType = 'magicLantern' | 'triones';
+
 export type EffectNumbering = 'standard' | 'shifted';
 
 export interface LanternIcEffectConfig {
@@ -31,6 +34,8 @@ export type WriteMode = 'auto' | 'withResponse' | 'withoutResponse';
 export interface LanternIcDeviceConfig {
   name: string;
   address: string;
+  /** Defaults to `magicLantern`. */
+  type?: LightType;
   showAdvanced?: boolean;
   manufacturer?: string;
   model?: string;
@@ -41,6 +46,8 @@ export interface LanternIcDeviceConfig {
   adaptiveLighting?: boolean;
   effectNumbering?: EffectNumbering;
   effects?: LanternIcEffectConfig[];
+  /** Triones lights have their own, shorter effect list. */
+  trionesEffects?: LanternIcEffectConfig[];
   scenes?: LanternIcSceneConfig[];
 }
 

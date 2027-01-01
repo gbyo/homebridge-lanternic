@@ -2,6 +2,17 @@
 
 Dates are when each version was published to npm.
 
+## Unreleased
+
+### Added
+
+- Support for Triones lights (`type`, `trionesEffects`): power, color, brightness, and effect switches. Not confirmed on a real light yet.
+
+### Fixed
+
+- Lights named `Triones` were offered during discovery but could never be controlled.
+- A light without the expected Bluetooth service now logs what to change instead of "Could not find all requested services".
+
 ## 0.3.0 - 2026-12-26
 
 ### Added

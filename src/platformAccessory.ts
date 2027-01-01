@@ -16,6 +16,13 @@ import {
   shouldUseNativeBrightness,
   shouldUseRgbBlackOff,
 } from './ble/magicLanternCommands.js';
+import {
+  buildTrionesColorCommand,
+  buildTrionesEffectCommand,
+  buildTrionesPowerCommand,
+  describeLightType,
+  TRIONES_EFFECTS,
+} from './ble/trionesCommands.js';
 import { EFFECTS, effectCode, MAX_MIREDS, MIN_MIREDS, SCENES, warmPercent } from './effects.js';
 import type { BrightnessMode, LanternIcAccessoryContext, LanternIcDeviceConfig, PowerMode, WhiteMode } from './types.js';
 import type { LanternIcPlatform } from './platform.js';
@@ -75,17 +82,18 @@ export class LanternIcPlatformAccessory {
       hue: accessory.context.state?.hue ?? 0,
       saturation: accessory.context.state?.saturation ?? 0,
       colorTemperature: accessory.context.state?.colorTemperature ?? MAX_MIREDS,
-      white: (accessory.context.state?.white ?? false) && this.device.whiteMode === 'native',
+      white: (accessory.context.state?.white ?? false) && this.whiteMode() === 'native',
       activeSwitch: accessory.context.state?.activeSwitch,
       nativeDimmed: accessory.context.state?.nativeDimmed ?? false,
     };
 
+    const { manufacturer, model } = describeLightType(this.device.type ?? 'magicLantern');
     const informationService = accessory.getService(this.platform.Service.AccessoryInformation)
       ?? accessory.addService(this.platform.Service.AccessoryInformation);
 
     informationService
-      .setCharacteristic(this.platform.Characteristic.Manufacturer, this.device.manufacturer ?? 'Magic Lantern')
-      .setCharacteristic(this.platform.Characteristic.Model, this.device.model ?? 'Magic Lantern RGBIC')
+      .setCharacteristic(this.platform.Characteristic.Manufacturer, this.device.manufacturer ?? manufacturer)
+      .setCharacteristic(this.platform.Characteristic.Model, this.device.model ?? model)
       .setCharacteristic(this.platform.Characteristic.SerialNumber, this.device.address);
 
     this.service = accessory.getService(this.platform.Service.Lightbulb)
@@ -148,7 +156,15 @@ export class LanternIcPlatformAccessory {
   }
 
   private setupSwitches(): void {
-    for (const { effect, name, speed } of this.device.effects ?? []) {
+    // Each type of light has its own numbering, so the other type's switches would play the wrong thing.
+    const { effects = [], scenes = [], trionesEffects = [] } = this.device;
+
+    for (const { effect, name, speed } of this.isTriones() ? trionesEffects : []) {
+      const entry = TRIONES_EFFECTS.find(({ id }) => id === effect);
+      this.addSwitch('trionesEffect', effect, name, entry?.name, () => [buildTrionesEffectCommand(effect, speed ?? 50)]);
+    }
+
+    for (const { effect, name, speed } of this.isTriones() ? [] : effects) {
       const entry = EFFECTS.find(({ id }) => id === effect);
       this.addSwitch('effect', effect, name, entry?.name, () => [
         buildBasicEffectCommand(effectCode(effect, this.device.effectNumbering)),
@@ -156,7 +172,7 @@ export class LanternIcPlatformAccessory {
       ]);
     }
 
-    for (const { scene, name } of this.device.scenes ?? []) {
+    for (const { scene, name } of this.isTriones() ? [] : scenes) {
       const entry = SCENES.find(({ id }) => id === scene);
       this.addSwitch('scene', scene, name, entry?.name, () => [buildSceneCommand(scene)]);
     }
@@ -253,6 +269,11 @@ export class LanternIcPlatformAccessory {
     }
 
     if (this.usesNativeLook()) {
+      if (this.isTriones()) {
+        // Triones effects can't be dimmed. The new level applies to the next color.
+        return;
+      }
+
       this.state.nativeDimmed = true;
       await this.client.writeCommands([buildBrightnessCommand(this.state.brightness)]);
       return;
@@ -378,7 +399,7 @@ export class LanternIcPlatformAccessory {
     const brightness = shouldScaleRgbBrightness(this.brightnessMode()) ? this.state.brightness : 100;
     const rgb = hsbToRgb(this.state.hue, this.state.saturation, brightness);
     const ordered = applyColorOrder(rgb, this.device.colorOrder ?? 'rgb');
-    return buildColorCommand(ordered);
+    return this.isTriones() ? buildTrionesColorCommand(ordered) : buildColorCommand(ordered);
   }
 
   /** Effects, scenes and white LEDs can only be dimmed by the strip's own brightness command. */
@@ -406,6 +427,15 @@ export class LanternIcPlatformAccessory {
   }
 
   private async writeLook(powerOn: boolean): Promise<void> {
+    if (this.isTriones()) {
+      const active = this.state.activeSwitch ? this.switches.get(this.state.activeSwitch) : undefined;
+      await this.client.writeCommands([
+        ...(powerOn ? [buildTrionesPowerCommand(true)] : []),
+        ...(active ? active.commands() : [this.buildCurrentColorCommand()]),
+      ]);
+      return;
+    }
+
     if (this.usesNativeLook()) {
       this.state.nativeDimmed = true;
       this.saveState();
@@ -430,6 +460,10 @@ export class LanternIcPlatformAccessory {
   }
 
   private buildOffCommands(): Buffer[] {
+    if (this.isTriones()) {
+      return [buildTrionesPowerCommand(false)];
+    }
+
     return [
       // RGB black does not reach the white LEDs.
       ...(this.state.white && shouldUseRgbBlackOff(this.powerMode()) ? [buildWhiteCommand(0, 0)] : []),
@@ -444,16 +478,23 @@ export class LanternIcPlatformAccessory {
     ];
   }
 
+  private isTriones(): boolean {
+    return this.device.type === 'triones';
+  }
+
   private powerMode(): PowerMode {
     return this.device.powerMode ?? 'both';
   }
 
   private whiteMode(): WhiteMode {
-    return this.device.whiteMode ?? 'off';
+    const mode = this.device.whiteMode ?? 'off';
+    // The white LED frame is Magic Lantern only.
+    return this.isTriones() && mode === 'native' ? 'rgb' : mode;
   }
 
   private brightnessMode(): BrightnessMode {
-    return this.device.brightnessMode ?? 'rgb';
+    // Triones lights have no brightness command.
+    return this.isTriones() ? 'rgb' : this.device.brightnessMode ?? 'rgb';
   }
 
   private async resyncAfterReconnect(): Promise<void> {

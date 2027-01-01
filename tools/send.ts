@@ -1,9 +1,17 @@
 #!/usr/bin/env node
 import { withBindings } from '@stoprocent/noble';
 
+import {
+  buildTrionesColorCommand,
+  buildTrionesPowerCommand,
+  TRIONES_CHARACTERISTIC_UUID,
+  TRIONES_SERVICE_UUID,
+} from '../src/ble/trionesCommands.js';
+
 const binding = process.env.LANTERNIC_BINDING ?? 'default';
-const serviceUuid = (process.env.LANTERNIC_SERVICE_UUID ?? 'fff0').replace(/[^0-9a-f]/gi, '').toLowerCase();
-const characteristicUuid = (process.env.LANTERNIC_CHARACTERISTIC_UUID ?? 'fff3').replace(/[^0-9a-f]/gi, '').toLowerCase();
+const triones = process.env.LANTERNIC_LIGHT_TYPE === 'triones';
+const serviceUuid = (process.env.LANTERNIC_SERVICE_UUID ?? (triones ? TRIONES_SERVICE_UUID : 'fff0')).replace(/[^0-9a-f]/gi, '').toLowerCase();
+const characteristicUuid = (process.env.LANTERNIC_CHARACTERISTIC_UUID ?? (triones ? TRIONES_CHARACTERISTIC_UUID : 'fff3')).replace(/[^0-9a-f]/gi, '').toLowerCase();
 const address = process.argv[2];
 const command = process.argv[3];
 const value = process.argv[4];
@@ -16,6 +24,7 @@ if (!address || !command) {
   console.error('  lanternic-send be:16:70:00:08:2a brightness 50');
   console.error('  lanternic-send be:16:70:00:08:2a rgb ff0000');
   console.error('  lanternic-send be:16:70:00:08:2a raw 7e0404f00001ff00ef');
+  console.error('Set LANTERNIC_LIGHT_TYPE=triones for a Triones light.');
   process.exit(2);
 }
 
@@ -30,6 +39,14 @@ const frame = (...bytes: any[]) => Buffer.from(bytes.map(byte));
 
 
 const buildPayload = () => {
+  if (triones && (command === 'on' || command === 'off')) {
+    return buildTrionesPowerCommand(command === 'on');
+  }
+
+  if (triones && command === 'brightness') {
+    throw new Error('Triones lights have no brightness command; send a darker rgb value instead');
+  }
+
   if (command === 'on') {
     return Buffer.from('7e0404f00001ff00ef', 'hex');
   }
@@ -46,6 +63,10 @@ const buildPayload = () => {
     const rgb = cleanId(value);
     if (rgb.length !== 6) {
       throw new Error('rgb value must be RRGGBB hex, for example ff0000');
+    }
+    if (triones) {
+      const [red, green, blue] = Buffer.from(rgb, 'hex');
+      return buildTrionesColorCommand({ red, green, blue });
     }
     return Buffer.from(`7e070503${rgb}10ef`, 'hex');
   }
@@ -97,7 +118,7 @@ try {
     throw new Error(`Missing characteristic ${serviceUuid}/${characteristicUuid}`);
   }
 
-  const withoutResponse = !characteristic.properties.includes('write')
+  const withoutResponse = (triones || !characteristic.properties.includes('write'))
     && characteristic.properties.includes('writeWithoutResponse');
   await characteristic.writeAsync(payload, withoutResponse);
   console.log(`Write complete withoutResponse=${withoutResponse}`);

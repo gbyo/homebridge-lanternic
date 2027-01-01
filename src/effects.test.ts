@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { TRIONES_EFFECTS } from './ble/trionesCommands.js';
 import { effectCode, EFFECTS, SCENES, warmPercent } from './effects.js';
 
 test('effect ids line up with the documented table', () => {
@@ -35,17 +36,26 @@ test('config schema lists every effect and scene (npm run schema)', () => {
   const listed = (options: Array<{ title: string; enum: number[] }>) => options.map(option => ({ id: option.enum[0], name: option.title }));
 
   assert.deepEqual(listed(strip.effects.items.properties.effect.oneOf), EFFECTS);
+  assert.deepEqual(listed(strip.trionesEffects.items.properties.effect.oneOf), TRIONES_EFFECTS);
   assert.deepEqual(listed(strip.scenes.items.properties.scene.oneOf), SCENES);
 });
 
 test('per-strip settings are shown from that strip\'s own values', () => {
   const strip = JSON.parse(readFileSync('config.schema.json', 'utf8')).schema.properties.devices.items.properties;
-  const visible = (key: string, index: number) => {
-    const show = new Function('model', 'arrayIndices', strip[key].condition.functionBody);
-    return Boolean(show({ devices: [{ showAdvanced: true, whiteMode: 'native' }, { whiteMode: 'off' }] }, [index]));
-  };
+  const devices = [
+    { showAdvanced: true, whiteMode: 'native' },
+    { whiteMode: 'off' },
+    { type: 'triones', showAdvanced: true, whiteMode: 'rgb' },
+    { type: 'triones' },
+  ];
+  const visible = (index: number) => Object.keys(strip).filter(key => strip[key].condition).filter(key => {
+    return new Function('model', 'arrayIndices', strip[key].condition.functionBody)({ devices }, [index]);
+  });
 
-  for (const key of Object.keys(strip).filter(name => strip[name].condition)) {
-    assert.deepEqual([visible(key, 0), visible(key, 1)], [true, false], key);
-  }
+  assert.deepEqual(visible(0), [
+    'adaptiveLighting', 'effects', 'scenes', 'model', 'manufacturer', 'colorOrder', 'powerMode', 'brightnessMode', 'effectNumbering',
+  ]);
+  assert.deepEqual(visible(1), ['effects', 'scenes']);
+  assert.deepEqual(visible(2), ['adaptiveLighting', 'trionesEffects', 'model', 'manufacturer', 'colorOrder']);
+  assert.deepEqual(visible(3), ['trionesEffects']);
 });

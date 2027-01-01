@@ -7,7 +7,7 @@
 [![Homebridge](https://img.shields.io/badge/homebridge-1.8%20%7C%202.x-blue.svg)](https://homebridge.io/)
 [![License](https://img.shields.io/npm/l/homebridge-lanternic.svg)](LICENSE)
 [![verified-by-homebridge](https://img.shields.io/badge/homebridge-verified-blueviolet?color=%23491F59&style=flat)](https://github.com/homebridge/homebridge/wiki/Verified-Plugins)
-Homebridge plugin for BLE RGBIC/RGBWIC light strips controlled by the Magic Lantern app.
+Homebridge plugin for BLE RGBIC/RGBWIC light strips controlled by the Magic Lantern app, and for Triones BLE lights.
 
 ## Features
 
@@ -19,6 +19,7 @@ These unbranded Magic Lantern BLE strips ship with multiple firmware variants so
 - HomeKit on/off, brightness, and color control confirmed on a `MELK-OC21WCT31` strip
 - Optional white temperature control, using separate white LEDs or mixed from RGB, with optional Adaptive Lighting
 - Optional switches for the strip's built-in effects and scenes
+- Triones lights, which use a different Bluetooth protocol (not yet confirmed on a real light)
 - Homebridge UI config schema
 - BLE discovery with log snippets and optional auto-add
 - Serialized BLE writes with timeout, retry/backoff, background recovery search, reconnect, and optional keep-alive
@@ -244,6 +245,34 @@ Add the effects and scenes you want under `Effect Switches` and `Scene Switches`
 
 White LEDs, effects, and scenes are dimmed with the native brightness frame, whatever `brightnessMode` is. White LEDs are confirmed on the `MELK-OC21WCT31` below; effects and scenes have not been confirmed on it yet.
 
+## Triones Lights
+
+Lights whose Bluetooth name starts with `Triones` use a different protocol. Discovery recognizes them, and auto-add sets them up. If you add one by hand, set `Light Type` to `Triones`:
+
+```json
+{
+  "name": "Shelf",
+  "address": "AA:BB:CC:DD:EE:FF",
+  "type": "triones",
+  "trionesEffects": [{ "effect": 37, "speed": 60 }]
+}
+```
+
+- Power, color, brightness, `colorOrder`, white mixed from RGB, and effect switches work. Scenes, `powerMode`, `brightnessMode`, and `effectNumbering` do not apply.
+- Triones lights have no brightness command, so colors are dimmed by scaling RGB and effects always play at full brightness.
+- Separate white LEDs are not used.
+- Changes made with the light's remote do not show up in Apple Home.
+
+To test a light directly:
+
+```sh
+LANTERNIC_LIGHT_TYPE=triones lanternic-send <address> rgb ff0000
+```
+
+`lanternic-calibrate` is for Magic Lantern strips only.
+
+Triones support is written from published protocol notes and has not been confirmed on a real light yet. Please open an issue with your results.
+
 ## Troubleshooting
 Since each strip is different, you may need to configure your settings differently.
 
@@ -283,6 +312,15 @@ The core frames available here are:
 - Basic effect: `7e0503xx06ffff00ef`
 - Scene: `7e0531xx07ffff01ef`, where `xx` is 1-28
 - White LEDs: `7e060502wwccff08ef`, where `ww` and `cc` are the warm and cold shares, 0-100
+
+Triones lights use service `FFD5` and characteristic `FFD9`:
+
+- On: `cc2333`
+- Off: `cc2433`
+- RGB: `56RRGGBB00f0aa`
+- Effect: `bbmmss44`, where `mm` is the mode (37-56, 97, or 98) and `ss` is the speed, from 31 (slow) to 1 (fast)
+
+> The Triones frames come from [@8none1](https://github.com/8none1)'s [nimble_triones](https://github.com/8none1/nimble_triones) and [@madhead](https://github.com/madhead)'s [saberlight](https://github.com/madhead/saberlight).
 
 > These Magic Lantern BLE frame notes are based on some packet-captures from [@kassabov](https://github.com/kassabov) in Home Assistant Core issue [#145934](https://github.com/home-assistant/core/issues/145934). (thanks!)
 >

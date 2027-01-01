@@ -421,3 +421,55 @@ test('adaptive lighting skips invisible steps and does not interrupt effects', a
   await accessory.switch('scene:1').set(false);
   assert.equal(take()[0], '7e0605026400ff08ef', 'returns to the current adaptive white');
 });
+
+test('Triones lights use their own power and color frames and scale brightness', async () => {
+  // Settings that only make sense for Magic Lantern strips must not leak their frames through.
+  const { accessory, light, reconnect, take } = recordingAccessory({
+    type: 'triones', colorOrder: 'grb', powerMode: 'both', brightnessMode: 'both', whiteMode: 'native',
+  });
+  await reconnect();
+  assert.deepEqual(take(), ['cc2433']);
+
+  await light.characteristic('On').set(true);
+  assert.deepEqual(take(), ['cc2333', '56ffffff00f0aa']);
+
+  await light.characteristic('Saturation').set(100);
+  assert.deepEqual(take(), ['5600ff0000f0aa']);
+
+  await light.characteristic('Brightness').set(20);
+  assert.deepEqual(take(), ['5600330000f0aa']);
+
+  await light.characteristic('ColorTemperature').set(300);
+  assert.match(take().join(), /^56[0-9a-f]{6}00f0aa$/);
+
+  await light.characteristic('On').set(false);
+  assert.deepEqual(take(), ['cc2433']);
+  assert.equal(accessory.service('AccessoryInformation').characteristic('Manufacturer').value, 'Triones');
+});
+
+test('Triones effects ignore brightness and return to the dimmed color', async () => {
+  const { accessory, light, reconnect, take } = recordingAccessory({
+    type: 'triones', trionesEffects: [{ effect: 37, speed: 100 }, { effect: 208 }], effects: [{ effect: 208 }], scenes: [{ scene: 1 }],
+  });
+  assert.deepEqual(
+    accessory.services.filter(service => service.UUID === 'Switch').map(service => service.subtype),
+    ['trionesEffect:37'],
+  );
+
+  await accessory.switch('trionesEffect:37').set(true);
+  assert.deepEqual(take(), ['cc2333', 'bb250144']);
+
+  await light.characteristic('Brightness').set(20);
+  assert.deepEqual(take(), []);
+
+  await reconnect();
+  assert.deepEqual(take(), ['cc2333', 'bb250144']);
+
+  await accessory.switch('trionesEffect:37').set(false);
+  assert.deepEqual(take(), ['5633333300f0aa']);
+});
+
+test('Magic Lantern strips ignore Triones effects', () => {
+  const { accessory } = recordingAccessory({ trionesEffects: [{ effect: 37 }] });
+  assert.equal(accessory.services.length, 2);
+});
